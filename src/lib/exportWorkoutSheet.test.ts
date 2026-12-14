@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
 import { describe, expect, it, vi } from 'vitest';
-import { SheetExportError, pushWorkoutSheet } from '../engine/sheetExport';
+import { DEFAULT_SPREADSHEET_ID, SheetExportError, pushWorkoutSheet } from '../engine/sheetExport';
 import type { BodyEntry, Session } from '../types';
 import { exportWorkoutSheet, sheetExportBlocked, type ExportWorkoutSheetDeps } from './exportWorkoutSheet';
 
@@ -75,25 +75,25 @@ describe('exportWorkoutSheet', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('creates a workbook when this person has no saved sheet', async () => {
+  it('uses the default Workout Export sheet when this person has no saved sheet', async () => {
     const seen: string[] = [];
     const { deps, push, local, remote } = harness({ onSpreadsheetId: (id) => seen.push(id) });
     const result = await exportWorkoutSheet(deps);
     expect(push).toHaveBeenCalledTimes(1);
-    expect(push.mock.calls[0][0].spreadsheetId).toBeNull();
+    expect(push.mock.calls[0][0].spreadsheetId).toBe(DEFAULT_SPREADSHEET_ID);
     expect(push.mock.calls[0][0].sessions).toEqual([session]);
     expect(push.mock.calls[0][0].body).toEqual([body]);
     expect(result).toMatchObject({
       ok: true,
-      created: true,
+      created: false,
       synced: true,
-      spreadsheetId: CREATED_ID,
-      url: `https://docs.google.com/spreadsheets/d/${CREATED_ID}`,
-      message: 'Created Workout Export in your Google Drive and wrote your sessions and body stats.',
+      spreadsheetId: DEFAULT_SPREADSHEET_ID,
+      url: `https://docs.google.com/spreadsheets/d/${DEFAULT_SPREADSHEET_ID}`,
+      message: 'Updated Workout Export. The same sheet was used.',
     });
-    expect(local.get('chris')).toBe(CREATED_ID);
-    expect(remote.get('chris')).toBe(CREATED_ID);
-    expect(seen).toContain(CREATED_ID);
+    expect(local.get('chris')).toBe(DEFAULT_SPREADSHEET_ID);
+    expect(remote.get('chris')).toBe(DEFAULT_SPREADSHEET_ID);
+    expect(seen).toContain(DEFAULT_SPREADSHEET_ID);
   });
 
   it('updates the sheet this person already saved', async () => {
@@ -230,7 +230,7 @@ describe('exportWorkoutSheet', () => {
     expect(result).toMatchObject({
       ok: true,
       synced: false,
-      spreadsheetId: CREATED_ID,
+      spreadsheetId: DEFAULT_SPREADSHEET_ID,
     });
     if (result.ok) expect(result.message).toContain('saved on this device');
   });

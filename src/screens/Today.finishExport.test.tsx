@@ -96,6 +96,7 @@ describe('finish workout sheet prompt', () => {
   let root: Root | null = null;
 
   beforeEach(() => {
+    localStorage.clear();
     vi.mocked(exportWorkoutSheet).mockReset();
     vi.mocked(exportWorkoutSheet).mockResolvedValue(SUCCESS);
     vi.mocked(syncSession).mockClear();

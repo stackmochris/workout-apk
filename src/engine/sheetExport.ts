@@ -5,6 +5,9 @@ import { bodyTable, SESSION_HEADERS, sessionsTable } from './csv';
 export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 
 export const SHEET_TITLE = 'Workout Export';
+
+/** Evie's Workout Export sheet — the one Evie/Mara read. Pasted/saved ids still win. */
+export const DEFAULT_SPREADSHEET_ID = '1krFg3QzANKcy9p2dfA-HtVmnkefrFEUbbiF1O5p_I-w';
 export const SESSIONS_TAB = 'Sessions';
 export const BODY_TAB = 'Body';
 

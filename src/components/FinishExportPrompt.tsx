@@ -2,21 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { sheetErrorMessage } from '../engine/sheetExport';
 import { useAuth } from '../lib/auth';
 import { exportWorkoutSheet, type WorkoutSheetExportResult } from '../lib/exportWorkoutSheet';
+import { addPendingExport } from '../lib/pendingExport';
 import type { BodyEntry, Session } from '../types';
 
 type Phase = 'ask' | 'working' | 'result';
 
 /**
  * Shown after a workout is already saved. Export uses the Settings path.
- * Not now, a failed export, and a closed prompt leave that workout in place.
+ * Not now, a failed export, and a closed prompt leave that workout in place
+ * and record it as pending, so the Today/Settings banner can export it later.
  */
 export default function FinishExportPrompt({
   sessions,
   body,
+  sessionId,
   onDismiss,
 }: {
   sessions: Session[];
   body: BodyEntry[];
+  sessionId?: string;
   onDismiss: () => void;
 }) {
   const { user, ready } = useAuth();
@@ -37,6 +41,7 @@ export default function FinishExportPrompt({
     } catch (error) {
       next = { ok: false, message: sheetErrorMessage(error) };
     }
+    if (!next.ok && sessionId) addPendingExport({ kind: 'session', id: sessionId });
     if (!live.current) {
       running.current = false;
       return;
@@ -44,6 +49,13 @@ export default function FinishExportPrompt({
     setResult(next);
     setPhase('result');
     running.current = false;
+  };
+
+  const dismiss = () => {
+    // Declining (or leaving a failed export) keeps the workout recoverable
+    // through the pending-export banner instead of never asking again.
+    if (sessionId && phase !== 'result') addPendingExport({ kind: 'session', id: sessionId });
+    onDismiss();
   };
 
   const title = phase === 'result'
@@ -58,7 +70,7 @@ export default function FinishExportPrompt({
       role="dialog"
       aria-modal="true"
       aria-labelledby="finish-export-title"
-      onClick={phase === 'result' ? undefined : onDismiss}
+      onClick={phase === 'result' ? undefined : dismiss}
     >
       <div className="sheet-body" onClick={(e) => e.stopPropagation()}>
         <h3 id="finish-export-title">{title}</h3>
@@ -79,20 +91,20 @@ export default function FinishExportPrompt({
         )}
         {phase === 'ask' && (
           <div className="row" style={{ marginTop: 16 }}>
-            <button className="ghost" type="button" onClick={onDismiss}>Not now</button>
+            <button className="ghost" type="button" onClick={dismiss}>Not now</button>
             <button className="primary" type="button" disabled={!ready} onClick={() => { void accept(); }}>Export</button>
           </div>
         )}
         {phase === 'working' && (
           <div className="row" style={{ marginTop: 16 }}>
-            <button className="ghost" type="button" onClick={onDismiss}>Not now</button>
+            <button className="ghost" type="button" onClick={dismiss}>Not now</button>
             <button className="primary" type="button" disabled>Exporting…</button>
           </div>
         )}
         {phase === 'result' && (
           <div className="row" style={{ marginTop: 16 }}>
             {result && !result.ok && <button className="ghost" type="button" onClick={() => { void accept(); }}>Try again</button>}
-            <button className="primary" type="button" onClick={onDismiss}>Done</button>
+            <button className="primary" type="button" onClick={dismiss}>Done</button>
           </div>
         )}
       </div>

@@ -61,6 +61,21 @@ export function clearSheetsToken(storage: Storage) {
   storage.removeItem(TOKEN_KEY);
 }
 
+/**
+ * Cached Sheets token for this user, or null. Never opens a Google popup,
+ * so background exports can check before deciding to run.
+ */
+export function cachedSheetsAccessToken(user: User | null): { token: string; uid: string } | null {
+  if (!user) return null;
+  const storage = browserStorage();
+  if (!storage) return null;
+  try {
+    return readSheetsToken(storage, Date.now(), user.uid);
+  } catch {
+    return null;
+  }
+}
+
 export function clearGoogleSheetsAccess() {
   const storage = browserStorage();
   if (!storage) return;
