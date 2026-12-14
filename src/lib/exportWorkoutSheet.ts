@@ -1,5 +1,6 @@
 import type { User } from 'firebase/auth';
 import {
+  DEFAULT_SPREADSHEET_ID,
   SheetExportError,
   parseSpreadsheetId,
   pushWorkoutSheet,
@@ -9,6 +10,7 @@ import {
 import type { BodyEntry, Session } from '../types';
 import { clearGoogleSheetsAccess, googleSheetsAccessToken } from './googleAccess';
 import { readExportSheetId, writeExportSheetId } from './sheetCloud';
+import { clearPendingExport } from './pendingExport';
 import { readLocalSheetId, writeLocalSheetId } from './sheetId';
 
 const OFFLINE = 'You are offline. The Google Sheet was not updated.';
@@ -45,7 +47,7 @@ export type ExportWorkoutSheetDeps = {
   user: User | null;
   sessions: Session[];
   body: BodyEntry[];
-  /** Raw paste from Settings. Empty means use the saved sheet, or create one. */
+  /** Raw paste from Settings. Empty means use the saved sheet, or the built-in Workout Export sheet. */
   pasted?: string;
   online?: boolean;
   onSpreadsheetId?: (id: string) => void;
@@ -59,8 +61,11 @@ export type ExportWorkoutSheetDeps = {
 
 /**
  * Settings "Export to Google Sheet", also used after a workout is finished.
- * Uses a spreadsheet id this person already saved or pasted. Otherwise the
- * Sheets API creates Workout Export. There is no built-in spreadsheet id.
+ * Resolves the spreadsheet id as pasted > local > account copy > the
+ * built-in Workout Export sheet (DEFAULT_SPREADSHEET_ID), so an export
+ * never creates a second workbook when the default exists. A successful
+ * export writes every session and body entry, so it also clears the
+ * pending-export list.
  */
 export async function exportWorkoutSheet(deps: ExportWorkoutSheetDeps): Promise<WorkoutSheetExportResult> {
   const online = deps.online ?? browserOnline();
@@ -89,6 +94,7 @@ export async function exportWorkoutSheet(deps: ExportWorkoutSheetDeps): Promise<
         return { ok: false, message: SAVED_CHECK_FAILED };
       }
     }
+    if (!id) id = DEFAULT_SPREADSHEET_ID;
     if (pastedId) {
       writeLocal(access.uid, pastedId);
       deps.onSpreadsheetId?.(pastedId);
@@ -108,6 +114,7 @@ export async function exportWorkoutSheet(deps: ExportWorkoutSheetDeps): Promise<
     });
     writeLocal(access.uid, result.spreadsheetId);
     deps.onSpreadsheetId?.(result.spreadsheetId);
+    clearPendingExport();
     let synced = true;
     try {
       await writeRemote(access.uid, result.spreadsheetId);

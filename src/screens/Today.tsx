@@ -23,6 +23,8 @@ import { editSet } from '../engine/sets';
 import { blockLabel, blocks, doneSets, logBlock } from '../engine/gvt';
 import { CutLetter, FOCI, Focus, Goal, ProgrammeId, SessionType } from '../types';
 import FinishExportPrompt from '../components/FinishExportPrompt';
+import PendingExportBanner from '../components/PendingExportBanner';
+import { exportBodyCheckin } from '../lib/bodyExport';
 import FinishSheet from '../components/FinishSheet';
 import { offerSheetExport } from '../lib/finishExport';
 import { computeSessionStats, SessionStats } from '../engine/sessionStats';
@@ -212,6 +214,15 @@ export default function Today({ data, setData, onHistory }: Props) {
     };
     setData((d) => ({ ...d, body: [...d.body, entry] }));
     syncBody(entry);
+    // Background sheet export when a Sheets token is already cached; with
+    // no token the entry joins the pending list for the banner instead of
+    // popping a Google sign-in over the check-in.
+    void exportBodyCheckin({
+      user: auth?.currentUser ?? null,
+      sessions: data.sessions,
+      body: [...data.body, entry],
+      entry,
+    }).catch(() => {});
     setCheckin(null);
   };
   const skipCheckin = () => {
@@ -655,6 +666,7 @@ export default function Today({ data, setData, onHistory }: Props) {
           </label>
         </div>
       )}
+      <PendingExportBanner data={data} />
       {lossWarning && (
         <div className="banner warn" role="status">
           <strong>Weight is dropping fast</strong>
@@ -1026,6 +1038,7 @@ export default function Today({ data, setData, onHistory }: Props) {
           key={sheetPrompt}
           sessions={data.sessions}
           body={data.body}
+          sessionId={sheetPrompt}
           onDismiss={() => setSheetPrompt(null)}
         />
       )}

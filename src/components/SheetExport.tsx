@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  DEFAULT_SPREADSHEET_ID,
   isGoogleAccount,
   parseSpreadsheetId,
   sheetErrorMessage,
@@ -10,6 +11,7 @@ import { exportWorkoutSheet, sheetExportBlocked } from '../lib/exportWorkoutShee
 import { deleteExportSheetId, readExportSheetId, writeExportSheetId } from '../lib/sheetCloud';
 import { forgetLocalSheetId, readLocalSheetId, resolveSheetId, writeLocalSheetId } from '../lib/sheetId';
 import { AppData } from '../lib/store';
+import PendingExportBanner from './PendingExportBanner';
 
 type Props = { data: AppData };
 
@@ -34,14 +36,14 @@ export default function SheetExport({ data }: Props) {
 
   useEffect(() => {
     if (!uid) {
-      setSpreadsheetId(null);
+      setSpreadsheetId(DEFAULT_SPREADSHEET_ID);
       return;
     }
     let active = true;
     const local = readLocalSheetId(uid);
-    setSpreadsheetId(local);
+    setSpreadsheetId(local ?? DEFAULT_SPREADSHEET_ID);
     void resolveSheetId(uid, { readRemote: () => readExportSheetId(uid) })
-      .then((id) => { if (active) setSpreadsheetId(id); })
+      .then((id) => { if (active) setSpreadsheetId(id ?? DEFAULT_SPREADSHEET_ID); })
       .catch(() => {});
     return () => { active = false; };
   }, [uid]);
@@ -71,11 +73,11 @@ export default function SheetExport({ data }: Props) {
 
   const forget = async () => {
     if (!uid) return;
-    if (!confirm('Forget the saved Google Sheet on this device? The file stays in Drive. The next export creates a new Workout Export.')) return;
+    if (!confirm('Forget the saved Google Sheet on this device? The file stays in Drive. The next export uses your Workout Export sheet.')) return;
     forgetLocalSheetId(uid);
-    setSpreadsheetId(null);
+    setSpreadsheetId(DEFAULT_SPREADSHEET_ID);
     setFailed(false);
-    setMsg('Saved sheet forgotten. The next export creates a new Workout Export.');
+    setMsg('Saved sheet forgotten. The next export uses your Workout Export sheet.');
     try { await deleteExportSheetId(uid); } catch { /* the device copy is already gone */ }
   };
 
@@ -113,9 +115,10 @@ export default function SheetExport({ data }: Props) {
 
   return (
     <>
+      <PendingExportBanner data={data} />
       <p className="muted small">
-        Writes Sessions and Body into a Google Sheet in your account. The first export creates Workout Export. Later exports update that same file.
-        {!google && ' If this sign-in is not Google, export asks you to continue with Google so the file is created in your Drive. Logging workouts stays available either way.'}
+        Exports to your Workout Export sheet. Writes Sessions and Body into that Google Sheet, and later exports update the same file. Paste a different sheet below to use that one instead.
+        {!google && ' If this sign-in is not Google, export asks you to continue with Google so the sheet is saved to your account. Logging workouts stays available either way.'}
       </p>
       {spreadsheetId && (
         <p><a className="sheet-link" href={spreadsheetUrl(spreadsheetId)} target="_blank" rel="noopener noreferrer">Open in Google Sheets</a></p>
@@ -133,7 +136,7 @@ export default function SheetExport({ data }: Props) {
         />
       </label>
       <button className="ghost wide" type="button" disabled={busy || !paste.trim()} onClick={() => { void savePasted(); }}>Use this sheet</button>
-      {spreadsheetId && <button className="ghost wide" type="button" disabled={busy} onClick={() => { void forget(); }}>Forget saved sheet</button>}
+      {spreadsheetId && spreadsheetId !== DEFAULT_SPREADSHEET_ID && <button className="ghost wide" type="button" disabled={busy} onClick={() => { void forget(); }}>Forget saved sheet</button>}
       {msg && <p className={failed ? 'banner warn' : 'muted small'} role={failed ? 'alert' : 'status'}>{msg}</p>}
       {failed && <p className="muted small">Nothing was removed from the sheet. Use Export to Google Sheet to try again.</p>}
     </>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BodyEntry, Session } from '../types';
 import { BODY_HEADERS, SESSION_HEADERS, sessionRows } from './csv';
 import {
+  DEFAULT_SPREADSHEET_ID,
   SHEETS_SCOPE,
   SheetExportError,
   addSheetRequests,
@@ -36,7 +37,9 @@ describe('spreadsheet id', () => {
     expect(spreadsheetUrl(EXAMPLE)).toBe(`https://docs.google.com/spreadsheets/d/${EXAMPLE}`);
   });
 
-  it('does not treat a saved id as a built-in default', () => {
+  it('has a built-in default Workout Export sheet', () => {
+    expect(DEFAULT_SPREADSHEET_ID).toBe(EXAMPLE);
+    expect(parseSpreadsheetId(DEFAULT_SPREADSHEET_ID)).toBe(EXAMPLE);
     expect(parseSpreadsheetId('')).toBeNull();
     expect(SHEETS_SCOPE).toBe('https://www.googleapis.com/auth/spreadsheets');
     expect(SHEETS_SCOPE).not.toContain('drive');
