@@ -13,6 +13,10 @@ The full product brief is in [docs/brief.md](docs/brief.md).
 - **Persistence or sync.** Start with [local store](src/lib/store.ts), then [sync tests](src/lib/sync.test.ts) for the relevant path. Keep user data out of context excerpts.
 - **Release.** Use the checked-in [Pages workflow](.github/workflows/deploy-pages.yml). Release status requires a deployment record.
 
+## Sheet export without the sign-in popup
+
+Optional: deploy the Apps Script in [`apps-script/`](apps-script/README.md) in your Drive and paste its URL and secret into Settings. Exports then write the Workout Export sheet through your script, with no Google sign-in popup. Without it, export uses the Google sign-in path.
+
 ## Stack
 
 - React 18 + TypeScript, built with Vite

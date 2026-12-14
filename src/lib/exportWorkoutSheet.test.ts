@@ -235,3 +235,46 @@ describe('exportWorkoutSheet', () => {
     if (result.ok) expect(result.message).toContain('saved on this device');
   });
 });
+
+describe('exportWorkoutSheet with the Apps Script bypass', () => {
+  const appsScript = { url: 'https://script.google.com/macros/s/AKfyc-test/exec', secret: 's' };
+
+  it('exports with no Google token and no signed-in user when configured', async () => {
+    const postAppsScript = vi.fn(async () => ({ status: 'ok' as const, sessions: 1, body: 1 }));
+    const { deps, tokenFor, push } = harness({ appsScript, postAppsScript });
+    const result = await exportWorkoutSheet(deps);
+    expect(result).toMatchObject({ ok: true, spreadsheetId: DEFAULT_SPREADSHEET_ID, created: false });
+    if (result.ok) expect(result.message).toMatch(/Apps Script/);
+    expect(postAppsScript).toHaveBeenCalledWith(appsScript, [session], [body]);
+    expect(tokenFor).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('keeps the export unconfirmed when the script reply cannot be read', async () => {
+    const postAppsScript = vi.fn(async () => ({ status: 'unverified' as const, message: 'sent but unverified' }));
+    const { deps, tokenFor } = harness({ appsScript, postAppsScript });
+    const result = await exportWorkoutSheet(deps);
+    expect(result).toEqual({ ok: false, message: 'sent but unverified', unverified: true });
+    expect(tokenFor).not.toHaveBeenCalled();
+  });
+
+  it('reports a rejected secret as a failure without falling back to a popup', async () => {
+    const postAppsScript = vi.fn(async () => ({ status: 'failed' as const, message: 'bad secret' }));
+    const { deps, tokenFor, push } = harness({ appsScript, postAppsScript });
+    const result = await exportWorkoutSheet(deps);
+    expect(result).toEqual({ ok: false, message: 'bad secret', unverified: false });
+    expect(tokenFor).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('still uses the sign-in path for a pasted sheet, which the script cannot target', async () => {
+    const postAppsScript = vi.fn(async () => ({ status: 'ok' as const, sessions: 1, body: 1 }));
+    const pasted = 'pastedsheetid000000001';
+    const { deps, tokenFor, push } = harness({ appsScript, postAppsScript, pasted });
+    const result = await exportWorkoutSheet(deps);
+    expect(result).toMatchObject({ ok: true, spreadsheetId: pasted });
+    expect(postAppsScript).not.toHaveBeenCalled();
+    expect(tokenFor).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+});
