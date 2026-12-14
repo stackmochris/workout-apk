@@ -8,6 +8,7 @@ import {
   spreadsheetUrl,
 } from '../engine/sheetExport';
 import type { BodyEntry, Session } from '../types';
+import { postAppsScriptExport, readAppsScriptConfig, type AppsScriptConfig } from './appsScriptExport';
 import { clearGoogleSheetsAccess, googleSheetsAccessToken } from './googleAccess';
 import { readExportSheetId, writeExportSheetId } from './sheetCloud';
 import { clearPendingExport } from './pendingExport';
@@ -41,7 +42,7 @@ export type WorkoutSheetExportResult =
       created: boolean;
       synced: boolean;
     }
-  | { ok: false; message: string };
+  | { ok: false; message: string; unverified?: boolean };
 
 export type ExportWorkoutSheetDeps = {
   user: User | null;
@@ -57,6 +58,9 @@ export type ExportWorkoutSheetDeps = {
   readRemote?: (uid: string) => Promise<string | null>;
   writeRemote?: (uid: string, id: string) => Promise<void>;
   push?: typeof pushWorkoutSheet;
+  /** Apps Script bypass config. Undefined reads localStorage; null forces the Google sign-in path. */
+  appsScript?: AppsScriptConfig | null;
+  postAppsScript?: typeof postAppsScriptExport;
 };
 
 /**
@@ -74,6 +78,28 @@ export async function exportWorkoutSheet(deps: ExportWorkoutSheetDeps): Promise<
   if (blocked) return { ok: false, message: blocked };
 
   const pastedId = parseSpreadsheetId(pasted.trim());
+
+  // Apps Script bypass: when configured, export needs no Google sign-in and
+  // no signed-in user. A pasted sheet id still means "write that sheet", which
+  // only the sign-in path can do, so it takes the fallback below.
+  const appsScript = deps.appsScript === undefined ? readAppsScriptConfig() : deps.appsScript;
+  if (appsScript && !pastedId) {
+    const post = deps.postAppsScript ?? postAppsScriptExport;
+    const outcome = await post(appsScript, deps.sessions, deps.body);
+    if (outcome.status === 'ok') {
+      clearPendingExport();
+      return {
+        ok: true,
+        message: 'Updated Workout Export via your Apps Script. No Google sign-in needed.',
+        spreadsheetId: DEFAULT_SPREADSHEET_ID,
+        url: spreadsheetUrl(DEFAULT_SPREADSHEET_ID),
+        created: false,
+        synced: true,
+      };
+    }
+    return { ok: false, message: outcome.message, unverified: outcome.status === 'unverified' };
+  }
+
   const tokenFor = deps.tokenFor ?? googleSheetsAccessToken;
   const readLocal = deps.readLocal ?? readLocalSheetId;
   const writeLocal = deps.writeLocal ?? writeLocalSheetId;

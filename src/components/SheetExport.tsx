@@ -6,6 +6,12 @@ import {
   sheetErrorMessage,
   spreadsheetUrl,
 } from '../engine/sheetExport';
+import {
+  clearAppsScriptConfig,
+  parseAppsScriptUrl,
+  readAppsScriptConfig,
+  writeAppsScriptConfig,
+} from '../lib/appsScriptExport';
 import { useAuth } from '../lib/auth';
 import { exportWorkoutSheet, sheetExportBlocked } from '../lib/exportWorkoutSheet';
 import { deleteExportSheetId, readExportSheetId, writeExportSheetId } from '../lib/sheetCloud';
@@ -32,6 +38,9 @@ export default function SheetExport({ data }: Props) {
   const [msg, setMsg] = useState('');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [scriptUrl, setScriptUrl] = useState(() => readAppsScriptConfig()?.url ?? '');
+  const [scriptSecret, setScriptSecret] = useState('');
+  const [scriptSaved, setScriptSaved] = useState(() => readAppsScriptConfig() != null);
   const uid = user?.uid;
 
   useEffect(() => {
@@ -79,6 +88,39 @@ export default function SheetExport({ data }: Props) {
     setFailed(false);
     setMsg('Saved sheet forgotten. The next export uses your Workout Export sheet.');
     try { await deleteExportSheetId(uid); } catch { /* the device copy is already gone */ }
+  };
+
+  const saveScript = () => {
+    const url = parseAppsScriptUrl(scriptUrl);
+    if (!url) {
+      setFailed(true);
+      setMsg('Paste the Apps Script web app URL. It looks like https://script.google.com/macros/s/…/exec');
+      return;
+    }
+    if (!scriptSecret) {
+      setFailed(true);
+      setMsg('Enter the secret you set at the top of the Apps Script.');
+      return;
+    }
+    if (!writeAppsScriptConfig({ url, secret: scriptSecret })) {
+      setFailed(true);
+      setMsg('Could not save the Apps Script settings on this device.');
+      return;
+    }
+    setScriptUrl(url);
+    setScriptSecret('');
+    setScriptSaved(true);
+    setFailed(false);
+    setMsg('Apps Script export saved. Exports now skip the Google sign-in popup.');
+  };
+
+  const removeScript = () => {
+    clearAppsScriptConfig();
+    setScriptUrl('');
+    setScriptSecret('');
+    setScriptSaved(false);
+    setFailed(false);
+    setMsg('Apps Script export removed. Exports use Google sign-in again.');
   };
 
   const exportSheet = async () => {
@@ -137,6 +179,31 @@ export default function SheetExport({ data }: Props) {
       </label>
       <button className="ghost wide" type="button" disabled={busy || !paste.trim()} onClick={() => { void savePasted(); }}>Use this sheet</button>
       {spreadsheetId && spreadsheetId !== DEFAULT_SPREADSHEET_ID && <button className="ghost wide" type="button" disabled={busy} onClick={() => { void forget(); }}>Forget saved sheet</button>}
+      <p className="muted small">
+        Skip the Google sign-in popup (optional): deploy the Apps Script from the repo's apps-script folder in your Drive, then paste its /exec URL and your secret here. They are stored only on this device. When saved, every export goes through your script and no sign-in is needed.
+        {scriptSaved && ' Apps Script export is on.'}
+      </p>
+      <label className="stack">Apps Script web app URL
+        <input
+          value={scriptUrl}
+          onChange={(e) => setScriptUrl(e.target.value)}
+          placeholder="https://script.google.com/macros/s/…/exec"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+      <label className="stack">Apps Script secret
+        <input
+          type="password"
+          value={scriptSecret}
+          onChange={(e) => setScriptSecret(e.target.value)}
+          placeholder={scriptSaved ? 'Saved — enter again to change' : 'The SECRET from your script'}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+      <button className="ghost wide" type="button" disabled={busy || !scriptUrl.trim() || !scriptSecret} onClick={saveScript}>Save Apps Script export</button>
+      {scriptSaved && <button className="ghost wide" type="button" disabled={busy} onClick={removeScript}>Remove Apps Script export</button>}
       {msg && <p className={failed ? 'banner warn' : 'muted small'} role={failed ? 'alert' : 'status'}>{msg}</p>}
       {failed && <p className="muted small">Nothing was removed from the sheet. Use Export to Google Sheet to try again.</p>}
     </>
