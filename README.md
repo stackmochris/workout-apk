@@ -12,6 +12,7 @@ The full product brief is in [docs/brief.md](docs/brief.md).
 - **Workout completion and Google Sheets export.** Start with the [Today completion test](src/screens/Today.finishExport.test.tsx), [finish-export logic](src/lib/finishExport.ts), and [Sheets adapter](src/lib/exportWorkoutSheet.ts).
 - **Persistence or sync.** Start with [local store](src/lib/store.ts), then [sync tests](src/lib/sync.test.ts) for the relevant path. Keep user data out of context excerpts.
 - **Release.** Use the checked-in [Pages workflow](.github/workflows/deploy-pages.yml). Release status requires a deployment record.
+- **Celebrations, GVT timer badge, finish photo.** Read [docs/celebrations-and-finish-photo.md](docs/celebrations-and-finish-photo.md); image slots are stubs in [src/assets/avatar-stubs](src/assets/avatar-stubs/README.md) for each person's Muse to fill with their own avatar. New copies start from [docs/starter-pack.md](docs/starter-pack.md).
 
 ## Sheet export without the sign-in popup
 
@@ -49,6 +50,9 @@ src/
   components/RestTimer.tsx
   screens/                Today, History, Summary, Settings
 docs/brief.md             product brief
+docs/starter-pack.md      starter pack for a new copy (spec)
+docs/celebrations-and-finish-photo.md  celebration + finish-photo spec
+src/assets/avatar-stubs/  per-person avatar image stub slots
 ```
 
 ## Milestones
