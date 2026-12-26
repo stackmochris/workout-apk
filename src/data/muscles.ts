@@ -33,7 +33,7 @@ const RULES: [RegExp, Muscle[], Muscle[]][] = [
 ];
 
 const FOCUS_DEFAULT: Record<string, Muscle[]> = {
-  Chest: ['chest'], Shoulder: ['sideDelts'], Back: ['lats', 'upperBack'], Arm: ['biceps', 'triceps'], Leg: ['quads', 'hamstrings'],
+  Chest: ['chest'], Shoulder: ['sideDelts'], Back: ['lats', 'upperBack'], Arm: ['biceps', 'triceps'], Bis: ['biceps'], Tris: ['triceps'], Leg: ['quads', 'hamstrings'],
 };
 
 export function musclesFor(m: Pick<Movement, 'name' | 'focus'>): { primary: Muscle[]; secondary: Muscle[] } {
@@ -51,5 +51,7 @@ export const FOCUS_MUSCLES: Record<string, Muscle[]> = {
   Shoulder: ['sideDelts', 'rearDelts', 'frontDelts', 'traps'],
   Back: ['lats', 'upperBack', 'biceps', 'rearDelts'],
   Arm: ['biceps', 'triceps'],
+  Bis: ['biceps'],
+  Tris: ['triceps'],
   Leg: ['quads', 'hamstrings', 'glutes', 'calves'],
 };

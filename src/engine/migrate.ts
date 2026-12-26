@@ -4,6 +4,7 @@ import { DEFAULT_PENALTY } from './week';
 import { SEED_MOVEMENTS } from '../data/movements';
 import { CUT_ANCHOR, chooseProgramme, mergeTargets, normalizeCutDays } from './cut';
 import { BodyEntry, LoggedMovement, Movement, RotationState, Session, Settings, Theme } from '../types';
+import { GroupFeedItem } from './share';
 
 export const DATA_VERSION = 3;
 
@@ -15,6 +16,8 @@ export interface AppData {
   draft: { focus: string; type: string; letter?: string; movements: LoggedMovement[]; gvtRepsPerMinute?: number[]; startedAt?: string; lastInputAt?: string; rest?: { endAt: number; seconds: number } } | null;
   settings: Settings;
   body: BodyEntry[];
+  /** Imported workout-share payloads (Group feed). */
+  groupFeed?: GroupFeedItem[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,6 +46,8 @@ export const DEFAULT_SETTINGS: Settings = {
   goal: 'mixed',
   cardioGoal: 'maintenance',
   prescriptions: {},
+  dismissedNotes: [],
+  outfitTrigger: { enabled: true },
 };
 
 /** Saved "pride" packs are retired; anything else is kept. */
@@ -52,7 +57,7 @@ export function normalizeTheme(theme: unknown): Theme {
 }
 
 export function freshData(): AppData {
-  return { version: 3, movements: SEED_MOVEMENTS, rotation: initialRotation(), sessions: [], draft: null, settings: DEFAULT_SETTINGS, body: [] };
+  return { version: 3, movements: SEED_MOVEMENTS, rotation: initialRotation(), sessions: [], draft: null, settings: DEFAULT_SETTINGS, body: [], groupFeed: [] };
 }
 
 export function migrate(raw: unknown): AppData {
@@ -60,7 +65,12 @@ export function migrate(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') return fresh;
   const d = raw as Partial<AppData> & { version?: number };
   const known = new Set((d.movements ?? []).map((m) => m.id));
-  const movements = d.movements?.length ? [...d.movements, ...SEED_MOVEMENTS.filter((m) => !known.has(m.id))] : fresh.movements;
+  const seedById = new Map(SEED_MOVEMENTS.map((m) => [m.id, m]));
+  // Refresh seed metadata (focus splits, retired flags) without touching user history.
+  const movements = d.movements?.length
+    ? [...d.movements.map((m) => seedById.has(m.id) ? { ...m, focus: seedById.get(m.id)!.focus, retired: seedById.get(m.id)!.retired } : m),
+       ...SEED_MOVEMENTS.filter((m) => !known.has(m.id))]
+    : fresh.movements;
   const programme = chooseProgramme(d);
   return {
     ...fresh,
@@ -74,6 +84,7 @@ export function migrate(raw: unknown): AppData {
     // Superset stays a shared id. Lone ids (a partner was removed) are cleared so the card is a normal movement.
     draft: d.draft && typeof d.draft === 'object' ? { ...d.draft, movements: normalizeSupersetGroups(d.draft.movements) } : d.draft ?? null,
     body: Array.isArray(d.body) ? d.body : [],
+    groupFeed: Array.isArray(d.groupFeed) ? d.groupFeed : [],
     settings: {
       ...DEFAULT_SETTINGS,
       ...d.settings,
@@ -86,6 +97,8 @@ export function migrate(raw: unknown): AppData {
       goal: d.settings?.goal ?? 'mixed',
       cardioGoal: d.settings?.cardioGoal ?? 'maintenance',
       prescriptions: d.settings?.prescriptions ?? {},
+      dismissedNotes: d.settings?.dismissedNotes ?? [],
+      outfitTrigger: { enabled: true, ...d.settings?.outfitTrigger },
       programme,
       cutDays: normalizeCutDays(d.settings?.cutDays),
       cutAnchor: d.settings?.cutAnchor || (programme === 'cut' ? CUT_ANCHOR : ''),

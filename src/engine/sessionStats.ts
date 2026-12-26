@@ -1,4 +1,5 @@
 import { Session, SetEntry } from '../types';
+import { bestEver, beatsBest } from './pr';
 
 export interface SessionStats {
   durationMin: number | null;
@@ -25,7 +26,7 @@ function bestSet(sets: SetEntry[]): { weight: number; reps: number } | null {
 }
 
 export function computeSessionStats(
-  session: Pick<Session, 'movements' | 'date'>,
+  session: Pick<Session, 'movements' | 'date'> & { type?: Session['type'] },
   previous: Session[],
   startedAt?: string,
 ): SessionStats {
@@ -49,17 +50,9 @@ export function computeSessionStats(
 
     const best = bestSet(lm.sets);
     if (!best) continue;
-
-    let prevBest: { weight: number; reps: number } | null = null;
-    for (const ps of previous) {
-      const m = ps.movements.find((x) => x.movementId === lm.movementId);
-      if (!m) continue;
-      const b = bestSet(m.sets);
-      if (!b) continue;
-      if (!prevBest || b.weight > prevBest.weight || (b.weight === prevBest.weight && b.reps > prevBest.reps)) prevBest = b;
-    }
-
-    if (!prevBest || best.weight > prevBest.weight || (best.weight === prevBest.weight && best.reps > prevBest.reps)) {
+    // True PR only: historical best, same mode, alias history; first outing never counts.
+    const mode = session.type === 'GVT' || lm.gvt ? 'gvt' as const : 'normal' as const;
+    if (beatsBest(best, bestEver(previous, lm.movementId, mode))) {
       prs.push({ movement: lm.name, weight: best.weight, reps: best.reps });
     }
   }

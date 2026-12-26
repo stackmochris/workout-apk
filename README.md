@@ -74,3 +74,26 @@ src/assets/avatar-stubs/  per-person avatar image stub slots
 ## Deploying to GitHub Pages
 
 The active workflow definition is [Deploy to GitHub Pages](.github/workflows/deploy-pages.yml). It runs on pushes to the main branch and can also be triggered manually. Check repository Pages settings and the workflow run for deployment status. The [older setup recipe](docs/deploy/pages.yml) is a reference.
+
+## Recent fixes (Dec 2026)
+
+Per-set double progression with RIR gate, percentage load steps, stall/elbow
+gates, GVT separation and eased return after a short week (no load penalty);
+true PRs only (historical best, same mode, alias history, first outing never
+counts); split movement cards with Bis/Tris and retired duplicates kept for
+history; dismissible "Last:" notes; finish photo with drag/scale overlay baked
+only on share/save, queue-only group sharing and recovery sheet;
+workout-share v1 payloads with Group feed import and copy-into-Today; session
+outfit-trigger hook point (see [docs/outfit-trigger.md](docs/outfit-trigger.md)).
+Gym Rival is not in this repo and stays disabled.
+
+## Pull this into your own Muse
+
+Point your Muse at this public repo and say:
+
+> Clone/fork github.com/stackmochris/workout-apk and build me my own copy as a
+> Space/app from it, with my own data starting empty. Keep the progression,
+> PR, movement-library and finish-photo logic as-is; set up my own sheet
+> export if I want it.
+
+Your data stays yours — share workout payloads in the group chat, not databases.

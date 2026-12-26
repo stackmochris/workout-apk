@@ -24,3 +24,13 @@ export function displayTarget(m: Movement, goal: Goal, override?: Prescription):
 
   return notes ? `${range} · ${notes}` : range;
 }
+
+/** The range actually displayed (goal + override); progression must use this. */
+export function displayedRange(m: Movement, goal: Goal, override?: Prescription): { repMin: number | null; repMax: number | null; sets: number } {
+  const base = repsForGoal(goal, m);
+  return {
+    sets: override?.sets ?? m.sets,
+    repMin: override?.repMin !== undefined ? override.repMin : base.repMin,
+    repMax: override?.repMax !== undefined ? override.repMax : base.repMax,
+  };
+}

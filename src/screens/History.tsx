@@ -4,6 +4,8 @@ import { Session } from '../types';
 import { foldHistory, Group } from '../engine/history';
 import { buildReport } from '../engine/report';
 import { blockLabel, blocks } from '../engine/gvt';
+import { parseSharePayload, payloadToDraftMovements } from '../engine/share';
+import { uid } from '../lib/store';
 
 function SessionCard({ s }: { s: Session }) {
   return (
@@ -98,8 +100,10 @@ function cardioLine(m: { name: string; durationMin?: number; distanceKm?: number
   }
   return parts.join(' · ');
 }
-export default function History({ data }: { data: AppData }) {
-  const [view, setView] = useState<'sessions' | 'movement'>('sessions');
+export default function History({ data, setData }: { data: AppData; setData?: React.Dispatch<React.SetStateAction<AppData>> }) {
+  const [view, setView] = useState<'sessions' | 'movement' | 'group'>('sessions');
+  const [importText, setImportText] = useState('');
+  const [importMsg, setImportMsg] = useState('');
   const [mid, setMid] = useState('');
   const [modal, setModal] = useState<Exclude<Group, { kind: 'day' }> | null>(null);
   const sessions = [...data.sessions].reverse();
@@ -112,6 +116,7 @@ export default function History({ data }: { data: AppData }) {
         <div className="row">
           <button className={`chip ${view === 'sessions' ? 'on' : ''}`} onClick={() => setView('sessions')}>Sessions</button>
           <button className={`chip ${view === 'movement' ? 'on' : ''}`} onClick={() => setView('movement')}>By movement</button>
+          <button className={`chip ${view === 'group' ? 'on' : ''}`} onClick={() => setView('group')}>Group feed</button>
         </div>
       </header>
       {view === 'sessions' && (groups.length === 0 ? <div className="empty"><h3>No sessions yet</h3><p>Finished workouts land here, grouped by week and month.</p></div> : groups.map((g) =>
@@ -129,6 +134,45 @@ export default function History({ data }: { data: AppData }) {
                 <span className="nums">{s.type === 'GVT' ? blocks(m.sets).map(blockLabel).join(', ') : m.sets.filter((x) => x.done).map((x) => `${x.kind && x.kind !== 'working' ? `${x.kind[0].toUpperCase()} ` : ''}${x.weight ?? '–'}×${x.reps ?? '–'}`).join('  ')}</span></p>
             );
           })}
+        </>
+      )}
+      {view === 'group' && (
+        <>
+          <div className="card form">
+            <h3>Import a shared workout</h3>
+            <p className="muted small">Paste a workout-share payload from the group chat, or choose the file.</p>
+            <textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={5} placeholder='{"kind":"workout-share","version":1,…}' style={{ width: '100%' }} />
+            <label className="ghost wide file">Import from file<input type="file" accept="application/json,.json,.txt" onChange={(e) => {
+              const f = e.target.files?.[0]; if (!f) return;
+              void f.text().then((t) => setImportText(t)); e.target.value = '';
+            }} /></label>
+            <button className="primary wide" onClick={() => {
+              const payload = parseSharePayload(importText.trim());
+              if (!payload) { setImportMsg('That is not a workout-share v1 payload.'); return; }
+              setData?.((d) => ({ ...d, groupFeed: [{ id: uid(), payload, importedAt: new Date().toISOString() }, ...(d.groupFeed ?? [])] }));
+              setImportText(''); setImportMsg('Imported to Group feed.');
+            }}>Import</button>
+            {importMsg && <p className="muted small">{importMsg}</p>}
+          </div>
+          {(data.groupFeed ?? []).length === 0
+            ? <div className="empty"><h3>No shared workouts yet</h3><p>Imports land here. Copy one into Today to run it yourself.</p></div>
+            : (data.groupFeed ?? []).map((item) => (
+              <article key={item.id} className="card">
+                <div className="mv-head"><h3>{item.payload.session.focus} · {item.payload.session.type}</h3>
+                  <small>{item.payload.from ? `from ${item.payload.from} · ` : ''}{new Date(item.payload.session.date).toLocaleDateString()}</small></div>
+                {item.payload.session.movements.map((m) => (
+                  <p key={m.movementId} className="hist-line"><span>{m.name}</span>
+                    <span className="muted nums">{m.sets.map((x) => `${x.weight ?? '–'}×${x.reps ?? '–'}`).join('  ')}</span></p>
+                ))}
+                <div className="row">
+                  <button className="primary" onClick={() => setData?.((d) => ({ ...d, draft: {
+                    focus: item.payload.session.focus, type: item.payload.session.type,
+                    movements: payloadToDraftMovements(item.payload),
+                  } }))}>Copy into Today</button>
+                  <button className="ghost" onClick={() => setData?.((d) => ({ ...d, groupFeed: (d.groupFeed ?? []).filter((x) => x.id !== item.id) }))}>Delete</button>
+                </div>
+              </article>
+            ))}
         </>
       )}
       {modal && <InsightsModal g={modal} data={data} onClose={() => setModal(null)} />}

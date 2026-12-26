@@ -58,36 +58,22 @@ describe('penaltyState', () => {
     const ss = [s(at(2026, 9, 28)), s(at(2026, 10, 6)), s(at(2026, 10, 13))];
     expect(penaltyState(ss, NOW, 4, false).multiplier).toBe(1);
   });
-  it('stacks consecutive missed weeks when enabled', () => {
+  it('counts consecutive missed weeks but eased return never stacks load', () => {
     const full = [21, 22, 23, 24].map((d) => s(at(2026, 9, d)));
     const ss = [...full, s(at(2026, 10, 6)), s(at(2026, 10, 13))];
     // missed: 28 Sep (0), 5 Oct (1), 12 Oct (1); 21 Sep week was full.
-    expect(penaltyState(ss, NOW, 4, true)).toMatchObject({ multiplier: 3, missedWeeks: 3 });
+    expect(penaltyState(ss, NOW, 4, true)).toMatchObject({ multiplier: 1, missedWeeks: 3, easedReturn: true });
   });
   it('stacking stops at the first session week', () => {
-    expect(penaltyState([s(at(2026, 10, 6))], NOW, 4, true).multiplier).toBe(2);
+    expect(penaltyState([s(at(2026, 10, 6))], NOW, 4, true)).toMatchObject({ multiplier: 1, missedWeeks: 2, easedReturn: true });
   });
 });
 
-describe('penalisedHint', () => {
+describe('eased return hint', () => {
   const prev = { weight: 60, reps: 8 };
-  it('adds barbell step', () => {
-    expect(penalisedHint({ equipment: 'barbell', flags: [] }, prev, 1)).toMatchObject({ weight: 62.5, reps: 8 });
-  });
-  it('adds dumbbell and cable step', () => {
-    expect(penalisedHint({ equipment: 'dumbbell', flags: [] }, prev, 1).weight).toBe(61);
-    expect(penalisedHint({ equipment: 'cable', flags: [] }, prev, 1).weight).toBe(61);
-  });
-  it('gives elbow-flagged movements reps, not load', () => {
-    expect(penalisedHint({ equipment: 'cable', flags: ['elbow'] }, prev, 1)).toMatchObject({ weight: 60, reps: 10 });
-  });
-  it('scales with multiplier and custom amounts', () => {
-    const p = { ...DEFAULT_PENALTY, barbellKg: 5 };
-    expect(penalisedHint({ equipment: 'barbell', flags: [] }, prev, 2, p).weight).toBe(70);
-  });
-  it('leaves hints alone with no penalty, machine/bodyweight, or no previous', () => {
-    expect(penalisedHint({ equipment: 'barbell', flags: [] }, prev, 0).weight).toBe(60);
-    expect(penalisedHint({ equipment: 'machine', flags: [] }, prev, 1).weight).toBe(60);
+  it('never adds load or reps, whatever the equipment', () => {
+    expect(penalisedHint({ equipment: 'barbell', flags: [] }, prev, 1)).toMatchObject({ weight: 60, reps: 8, addedKg: 0, addedReps: 0 });
+    expect(penalisedHint({ equipment: 'cable', flags: ['elbow'] }, prev, 2)).toMatchObject({ weight: 60, reps: 8 });
     expect(penalisedHint({ equipment: 'barbell', flags: [] }, undefined, 1).weight).toBeNull();
   });
 });

@@ -144,7 +144,7 @@ function Shell() {
         <div hidden={tab !== 'today'}>
           <Today data={data} setData={setData} prefs={prefs} onHistory={() => navigate('history')} />
         </div>
-        {tab === 'history' && <History data={data} />}
+        {tab === 'history' && <History data={data} setData={setData} />}
         {tab === 'progress' && <>
           <div className="view-switch">
             <button className="chip" aria-pressed={route === 'progress'} onClick={() => navigate('progress')}>Progress</button>

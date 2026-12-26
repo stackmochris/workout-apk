@@ -191,12 +191,17 @@ export default function SettingsScreen({ data, setData }: Props) {
         </div>
       </div>
       <div className="card form">
-        <h3>Missed-week penalty</h3>
-        <p className="muted">Applies when last week had fewer than {s.summaryThreshold} completed sessions (swaps count). Amounts not final yet.</p>
-        <label>Barbell (+kg)<input inputMode="decimal" value={s.penalty.barbellKg} onChange={(e) => set({ penalty: { ...s.penalty, barbellKg: num(e.target.value, 2.5) } })} /></label>
-        <label>Dumbbell / cable (+kg)<input inputMode="decimal" value={s.penalty.dumbbellCableKg} onChange={(e) => set({ penalty: { ...s.penalty, dumbbellCableKg: num(e.target.value, 1) } })} /></label>
-        <label>Elbow-flagged (+reps)<input inputMode="numeric" value={s.penalty.elbowReps} onChange={(e) => set({ penalty: { ...s.penalty, elbowReps: num(e.target.value, 2) } })} /></label>
-        <label className="toggle">Stack across consecutive missed weeks<input type="checkbox" checked={s.penalty.stack} onChange={(e) => set({ penalty: { ...s.penalty, stack: e.target.checked } })} /></label>
+        <h3>Eased return after a short week</h3>
+        <p className="muted">When last week had fewer than {s.summaryThreshold} completed sessions, hints repeat last time. No added load — the old missed-week penalty is gone.</p>
+        <label>Elbow-flagged extra reps before load rises<input inputMode="numeric" value={s.penalty.elbowReps} onChange={(e) => set({ penalty: { ...s.penalty, elbowReps: num(e.target.value, 2) } })} /></label>
+      </div>
+      <div className="card form">
+        <h3>Session outfit trigger</h3>
+        <p className="muted">On workout start/finish the app records an outfit-trigger event for your Muse bridge (see docs/outfit-trigger.md). The web app alone cannot switch an avatar.</p>
+        <label className="toggle">Enabled<input type="checkbox" checked={s.outfitTrigger?.enabled ?? true}
+          onChange={(e) => set({ outfitTrigger: { ...s.outfitTrigger, enabled: e.target.checked } })} /></label>
+        <label>Bridge endpoint (optional)<input value={s.outfitTrigger?.endpoint ?? ''} placeholder="https://…"
+          onChange={(e) => set({ outfitTrigger: { enabled: s.outfitTrigger?.enabled ?? true, endpoint: e.target.value || undefined } })} /></label>
       </div>
       <div className="card form">
         <h3>Plates and targets</h3>

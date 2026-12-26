@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { completeSession, currentPlan, preview, skipSession } from '../engine/rotation';
 import { DEFAULT_DAY, FLAG_INFO, SWAP_DEFAULTS } from '../data/movements';
-import { penalisedHint, penaltyState } from '../engine/week';
+import { easedHint, penaltyState } from '../engine/week';
 import { syncBody, syncSession } from '../lib/cloudSync';
 import { auth } from '../lib/firebase';
 import { AppData, previousFor, uid } from '../lib/store';
@@ -28,7 +28,11 @@ import { exportBodyCheckin } from '../lib/bodyExport';
 import FinishSheet from '../components/FinishSheet';
 import { offerSheetExport } from '../lib/finishExport';
 import { computeSessionStats, SessionStats } from '../engine/sessionStats';
-import { displayTarget } from '../engine/prescription';
+import { displayTarget, displayedRange } from '../engine/prescription';
+import { isTruePr } from '../engine/pr';
+import { movementHistory } from '../engine/previous';
+import { fireOutfitTrigger } from '../lib/outfitTrigger';
+import { buildSharePayload, parseSharePayload, payloadToDraftMovements, sharePayloadText } from '../engine/share';
 import { addLibraryMovement, memberIndexes, mergeMovement, moveBlock, movementsToRecord, removeGroup, removeMovement, setMark, supersetLetter, unlinkAll, unlinkMovement } from '../engine/superset';
 import { Prescription } from '../types';
 
@@ -106,7 +110,15 @@ export default function Today({ data, setData, onHistory }: Props) {
   const planned = currentPlan(data.rotation);
   const [browse, setBrowse] = useState<{ focus: Focus; type: SessionType } | null>(null);
   const activeDraft = data.draft?.startedAt ? data.draft : null;
-  const [receipt, setReceipt] = useState<{ session: Session; stats: SessionStats } | null>(null);
+  const [receipt, setReceipt] = useState<{ session: Session; stats: SessionStats } | null>(() => {
+    // Recovery sheet: an interrupted finish flow (e.g. camera webview reload) reopens.
+    try {
+      const raw = localStorage.getItem('finish-recovery');
+      if (!raw) return null;
+      const saved = JSON.parse(raw) as { session: Session };
+      return { session: saved.session, stats: null as unknown as SessionStats };
+    } catch { return null; }
+  });
   const plan = freestyleToday
     ? { focus: 'Freestyle' as Focus, type: 'Normal' as SessionType, cycleStep: planned.cycleStep }
     : cutMode
@@ -148,6 +160,12 @@ export default function Today({ data, setData, onHistory }: Props) {
     [data.sessions, data.settings.summaryThreshold, pen.stack],
   );
 
+  useEffect(() => {
+    if (receipt && !receipt.stats) {
+      setReceipt({ session: receipt.session, stats: computeSessionStats(receipt.session, data.sessions.filter((x) => x.id !== receipt.session.id)) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const oneOffDraft = isOneOffDraft(data.draft);
   const draftMatches = freestyleToday
     ? oneOffDraft
@@ -255,7 +273,9 @@ export default function Today({ data, setData, onHistory }: Props) {
 
   const startTimer = () => {
     if (draft.startedAt) return;
-    saveDraft(draft.movements, { startedAt: new Date().toISOString() });
+    const startedAt = new Date().toISOString();
+    fireOutfitTrigger('started', plan.focus, { ...data.settings.outfitTrigger, sessionKey: startedAt });
+    saveDraft(draft.movements, { startedAt });
   };
 
   const updateSet = (mi: number, si: number, patch: Parameters<typeof editSet>[1]) => {
@@ -356,7 +376,9 @@ export default function Today({ data, setData, onHistory }: Props) {
     if (session.status === 'completed') {
       syncSession(session, syncDisplayName(data.settings.displayName, auth?.currentUser?.displayName, auth?.currentUser?.email));
     }
+    fireOutfitTrigger('finished', session.focus, { ...data.settings.outfitTrigger, sessionKey: draft.startedAt ?? session.id });
     if (session.status === 'completed') {
+      try { localStorage.setItem('finish-recovery', JSON.stringify({ session })); } catch { /* ignore */ }
       setReceipt({ session, stats: computeSessionStats(session, data.sessions, draft.startedAt) });
       if (offerSheetExport(exportSeen.current, session)) setSheetPrompt(session.id);
     }
@@ -397,14 +419,37 @@ export default function Today({ data, setData, onHistory }: Props) {
 
   const movementFacts = (lm: LoggedMovement) => {
     const mv = byId.get(lm.movementId);
-    const prev = previousFor(data.sessions, lm.movementId);
+    const mode = plan.type === 'GVT' || lm.gvt ? 'gvt' as const : 'normal' as const;
+    const history = movementHistory(data.sessions, lm.movementId, mode, 10);
+    const prev = history[0]?.movement;
     const flagged = !!mv?.flags.length;
-    const sug = mv
-      ? suggestNext(mv, prev?.sets, { bar: data.settings.barKg, plates: data.settings.plates, extraReps: pen.elbowReps })
-      : { weight: null as number | null, reps: null as number | null, reason: 'none' as const };
-    const sugP = penalisedHint(mv, { weight: sug.weight, reps: sug.reps }, penalty.multiplier, pen);
-    const isPr = beats(bestWorking(lm.sets), prev ? bestWorking(prev.sets) : null);
-    return { mv, prev, flagged, sug, sugP, isPr };
+    const range = mv ? displayedRange(mv, data.settings.goal, data.settings.prescriptions?.[mv.id]) : null;
+    const sug = mv && range
+      ? suggestNext(mv, prev?.sets, {
+          bar: data.settings.barKg, plates: data.settings.plates, extraReps: pen.elbowReps,
+          repMin: range.repMin, repMax: range.repMax, prescribedSets: range.sets,
+          historySets: history.map((h) => h.movement.sets),
+          elbowPain: history[0]?.session.elbowPain ?? null,
+          gvt: mode === 'gvt', gvtTargetSets: data.settings.gvt.sets, gvtTargetReps: data.settings.gvt.reps,
+          easedReturn: penalty.easedReturn,
+        })
+      : { weight: null as number | null, reps: null as number | null, reason: 'none' as const, sets: [] as { weight: number | null; reps: number | null }[] };
+    const sugP = easedHint(mv, { weight: sug.weight, reps: sug.reps });
+    const isPr = isTruePr(data.sessions, lm, mode);
+    const noteKey = prev?.notes ? `${lm.movementId}::${prev.notes}` : null;
+    const lastNote = prev?.notes && noteKey && !(data.settings.dismissedNotes ?? []).includes(noteKey) ? prev.notes : null;
+    return { mv, prev, flagged, sug, sugP, isPr, lastNote, noteKey };
+  };
+
+  const [undoNote, setUndoNote] = useState<string | null>(null);
+  const dismissNote = (key: string) => {
+    setData((d) => ({ ...d, settings: { ...d.settings, dismissedNotes: [...(d.settings.dismissedNotes ?? []), key] } }));
+    setUndoNote(key);
+  };
+  const undoDismissNote = () => {
+    if (!undoNote) return;
+    setData((d) => ({ ...d, settings: { ...d.settings, dismissedNotes: (d.settings.dismissedNotes ?? []).filter((k) => k !== undoNote) } }));
+    setUndoNote(null);
   };
 
   const renderWork = (lm: LoggedMovement, mi: number, mark?: (setIndex: number) => string) => {
@@ -430,7 +475,7 @@ export default function Today({ data, setData, onHistory }: Props) {
         ) : sug.reason !== 'none' && (
           <p className="suggest">
             <b>Suggested: {sugP.weight != null ? `${sugP.weight} kg \u00d7 ` : ''}{sugP.reps}</b>
-            <span>{sug.reason === 'add-weight' ? `Top of the range at 1–2 RIR. Add ${mv ? loadStep(mv.equipment) : ''} kg` : sug.reason === 'add-reps' ? 'Add a rep' : 'Repeat'}{sugP.addedKg || sugP.addedReps ? ' (incl. penalty)' : ''}</span>
+            <span>{sug.note ?? (sug.reason === 'add-weight' ? 'Top of the range: add load' : sug.reason === 'add-reps' ? 'Beat each set by a rep' : sug.reason === 'regress' ? 'Regress load' : sug.reason === 'hold' ? 'Hold load' : 'Repeat')}</span>
             {mv?.equipment === 'barbell' && sugP.weight != null && <span className="plates">{plateLabel(plateLoad(sugP.weight, data.settings.barKg, data.settings.plates))}</span>}
           </p>
         )}
@@ -486,8 +531,8 @@ export default function Today({ data, setData, onHistory }: Props) {
             <div className="sets-h"><span>Set</span><span>kg</span><span>Reps</span><span>RIR</span><span /></div>
             {lm.sets.map((s, si) => {
               const prevSet = prev?.sets[si];
-              const base = (s.kind ?? 'working') !== 'working' || sug.reason === 'none' ? prevSet : { weight: sug.weight, reps: sug.reps };
-              const p = base ? penalisedHint(mv, base, penalty.multiplier, pen) : { weight: null, reps: (s.kind ?? 'working') === 'working' ? mv?.repMin ?? null : null };
+              const base = (s.kind ?? 'working') !== 'working' || sug.reason === 'none' ? prevSet : (sug.sets[si] ?? { weight: sug.weight, reps: sug.reps });
+              const p = base ? easedHint(mv, base) : { weight: null, reps: (s.kind ?? 'working') === 'working' ? mv?.repMin ?? null : null };
               const dropHint = s.kind === 'drop' ? suggestDrop(prevSet, s.dropStart ?? s.weight) : null;
               const setLabel = mark?.(si);
               return (
@@ -512,6 +557,7 @@ export default function Today({ data, setData, onHistory }: Props) {
   const hasLoggedWork = movementLogged(draft.movements) || (!draftMatches && movementLogged(data.draft?.movements));
   const discardEmptyWorkout = () => {
     if (!confirm('Discard this workout draft?')) return;
+    fireOutfitTrigger('discarded', plan.focus, { ...data.settings.outfitTrigger, sessionKey: draft.startedAt ?? plan.focus });
     setData((d) => ({ ...d, draft: null }));
     setSwapping(false);
     setCollapsed({});
@@ -715,7 +761,7 @@ export default function Today({ data, setData, onHistory }: Props) {
                 {slot && <p className="muted small">{restFor(slot.role).label} · {slot.sets} × {slot.repMin}–{slot.repMax}</p>}
                 {deloadOn && <p className="suggest"><b>Deload</b><span>About half the sets</span></p>}
                 {!deloadOn && facts.sug.reason === 'add-weight' && (
-                  <p className="suggest"><b>Suggested: {facts.sug.weight} kg × {facts.sug.reps}</b><span>Top of the range at 1–2 RIR. Add {step} kg</span></p>
+                  <p className="suggest"><b>Suggested: {facts.sug.weight} kg × {facts.sug.reps}</b><span>Top of the range: add {step} kg</span></p>
                 )}
                 {!deloadOn && facts.sug.reason === 'add-reps' && (
                   <p className="muted small">Next: {facts.sug.weight != null ? `${facts.sug.weight} kg × ` : ''}{facts.sug.reps} reps</p>
@@ -750,15 +796,15 @@ export default function Today({ data, setData, onHistory }: Props) {
       )}
       {tired.length > 0 && !inSession && <p className="recovery">Recovery reminder: {tired.map(label).join(', ')}.</p>}
 
-      {penalty.multiplier > 0 && (
-        <div className="banner penalty" role="status">
-          <strong>Load penalty this week{penalty.multiplier > 1 ? ` \u00d7${penalty.multiplier}` : ''}</strong>
-          <span>
-            Last week: {penalty.lastWeekCount} of {data.settings.summaryThreshold} sessions. Working-load hints are up
-            {' '}+{pen.barbellKg * penalty.multiplier} kg barbell, +{pen.dumbbellCableKg * penalty.multiplier} kg dumbbell and cable,
-            {' '}+{pen.elbowReps * penalty.multiplier} reps on elbow-flagged movements.
-          </span>
+      {penalty.easedReturn && (
+        <div className="banner" role="status">
+          <strong>Eased return after a short week</strong>
+          <span>Last week: {penalty.lastWeekCount} of {data.settings.summaryThreshold} sessions. Hints repeat last time — no added load.</span>
         </div>
+      )}
+      {undoNote && (
+        <div className="banner" role="status"><span>Note dismissed.</span>
+          <button className="chip" onClick={undoDismissNote}>Undo</button></div>
       )}
 
       {inSession && (swapping ? (
@@ -811,7 +857,7 @@ export default function Today({ data, setData, onHistory }: Props) {
                     <small>
                       {isGroup
                         ? 'Alternate A1 then B1, then rest. Each movement logs on its own.'
-                        : <>{mv ? displayTarget(mv, data.settings.goal, data.settings.prescriptions?.[mv.id]) : ''}{prev?.notes ? ` · Last: ${prev.notes}` : ''}</>}
+                        : <>{mv ? displayTarget(mv, data.settings.goal, data.settings.prescriptions?.[mv.id]) : ''}{facts[0].lastNote ? <> · Last: {facts[0].lastNote} <button type="button" className="chip" aria-label="Dismiss note" onClick={() => facts[0].noteKey && dismissNote(facts[0].noteKey)}>Dismiss</button></> : ''}</>}
                     </small>
                   </div>
                 </div>
@@ -850,7 +896,7 @@ export default function Today({ data, setData, onHistory }: Props) {
                                 <span>{m.name}</span>
                                 {f.isPr && <span className="pr-pill">PR</span>}
                               </h3>
-                              <small>{f.mv ? displayTarget(f.mv, data.settings.goal, data.settings.prescriptions?.[f.mv.id]) : ''}{f.prev?.notes ? ` · Last: ${f.prev.notes}` : ''}</small>
+                              <small>{f.mv ? displayTarget(f.mv, data.settings.goal, data.settings.prescriptions?.[f.mv.id]) : ''}{f.lastNote ? <> · Last: {f.lastNote} <button type="button" className="chip" aria-label="Dismiss note" onClick={() => f.noteKey && dismissNote(f.noteKey)}>Dismiss</button></> : ''}</small>
                             </div>
                             <span className="ss-actions">
                               <button className={`chip ${m.gvt ? 'on' : ''}`} onClick={() => saveDraft(draft.movements.map((x, n) => n === i ? { ...x, gvt: !x.gvt } : x))}>GVT</button>
@@ -986,9 +1032,16 @@ export default function Today({ data, setData, onHistory }: Props) {
           </div>
         </div>
       )}
-      {receipt && !sheetPrompt && (
+      {receipt?.stats && !sheetPrompt && (
         <FinishSheet stats={receipt.stats} focus={receipt.session.focus} type={receipt.session.type}
-          onClose={() => setReceipt(null)} onExport={() => setSheetPrompt(receipt.session.id)} />
+          onClose={() => { try { localStorage.removeItem('finish-recovery'); } catch { /* ignore */ } setReceipt(null); }}
+          onExport={() => setSheetPrompt(receipt.session.id)}
+          onQueueShare={(_blob, text) => {
+            // Queue-only: copy payload+text for the group chat; sending needs chat confirmation.
+            const payload = sharePayloadText(buildSharePayload(receipt.session, data.settings.displayName || undefined));
+            void navigator.clipboard?.writeText(`${text}\n\n${payload}`).catch(() => {});
+            alert('Queued: stats + workout-share payload copied. Paste into the group chat to send.');
+          }} />
       )}
 
       {ssPick && draft.movements[ssPick.index] && (
@@ -1115,14 +1168,14 @@ function SupersetPicker({ anchorIndex, movements, library, focus, onJoinExisting
 }
 
 function Picker({ movements, focus, onPick, original }: { movements: Movement[]; focus: string; onPick: (m: Movement) => void; original?: Movement }) {
-  const cats = ['Chest', 'Shoulder', 'Back', 'Arm', 'Leg', 'HIIT', 'Crossfit', 'NoGym', 'Conditioning'];
+  const cats = ['Chest', 'Shoulder', 'Back', 'Bis', 'Tris', 'Leg', 'HIIT', 'Crossfit', 'NoGym', 'Conditioning'];
   const initialCat = original?.focus ?? focus;
   const [cat, setCat] = useState<string>(initialCat === 'Freestyle' ? 'All' : initialCat);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const similarity = (m: Movement) => Number(!!original?.target && m.target === original.target) * 2
     + Number(!!original && m.focus === original.focus);
-  const list = movements.filter((m) => m.id !== original?.id && (cat === 'All' || m.focus === cat)
+  const list = movements.filter((m) => !m.retired && m.id !== original?.id && (cat === 'All' || m.focus === cat)
     && m.name.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => similarity(b) - similarity(a));
   const label = cat === 'NoGym' ? 'No Gym' : cat;
@@ -1163,18 +1216,3 @@ function short(name: string) {
   return name.split('(')[0].trim().slice(0, 18);
 }
 
-function bestWorking(sets: LoggedMovement['sets']) {
-  let best: { weight: number; reps: number } | null = null;
-  for (const s of sets) {
-    if (!s.done || s.reps == null || (s.kind ?? 'working') !== 'working') continue;
-    const weight = s.weight ?? 0;
-    if (!best || weight > best.weight || (weight === best.weight && s.reps > best.reps)) best = { weight, reps: s.reps };
-  }
-  return best;
-}
-
-function beats(cur: { weight: number; reps: number } | null, prev: { weight: number; reps: number } | null) {
-  if (!cur) return false;
-  if (!prev) return true;
-  return cur.weight > prev.weight || (cur.weight === prev.weight && cur.reps > prev.reps);
-}

@@ -54,21 +54,24 @@ export function celebrationStubPath(slot: CelebrationSlot): string {
 export interface PrCheck {
   /** Best working set this session, or null if none logged. */
   bestThisSession: { weightKg: number; reps: number } | null;
-  /** Best working set last session, or null if no history. */
-  bestLastSession: { weightKg: number; reps: number } | null;
+  /** Historical best working set (same mode, alias history), or null if no history. */
+  bestEver?: { weightKg: number; reps: number } | null;
+  /** @deprecated alias of bestEver; beating last session alone is not a PR. */
+  bestLastSession?: { weightKg: number; reps: number } | null;
 }
 
 /**
- * A PR is judged at the end of the movement: the best working set beats
- * last session's best on weight, or matches weight with more reps.
- * No history means no PR claim.
+ * True PR only, judged at the end of the movement: the best working set
+ * beats the historical best on weight, or matches weight with more reps.
+ * Beating last session while climbing back is not a PR. No history, no PR.
  */
-export function isPr({ bestThisSession, bestLastSession }: PrCheck): boolean {
-  if (!bestThisSession || !bestLastSession) return false;
-  if (bestThisSession.weightKg !== bestLastSession.weightKg) {
-    return bestThisSession.weightKg > bestLastSession.weightKg;
+export function isPr({ bestThisSession, bestEver, bestLastSession }: PrCheck): boolean {
+  const best = bestEver ?? bestLastSession;
+  if (!bestThisSession || !best) return false;
+  if (bestThisSession.weightKg !== best.weightKg) {
+    return bestThisSession.weightKg > best.weightKg;
   }
-  return bestThisSession.reps > bestLastSession.reps;
+  return bestThisSession.reps > best.reps;
 }
 
 export type GvtBadgeSlot = 'badge-a' | 'badge-b';
