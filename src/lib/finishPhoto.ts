@@ -114,3 +114,90 @@ export function compositeLayout(
 
 /** Stub path for the pointer avatar image. */
 export const POINTER_STUB_PATH = 'src/assets/avatar-stubs/finish/pointer/README.md';
+
+/** Adjustable overlay placement: offset fractions of image size + scale 40–110%. */
+export interface OverlayPlacement { dx: number; dy: number; scale: number }
+export const DEFAULT_PLACEMENT: OverlayPlacement = { dx: 0, dy: 0, scale: 1 };
+export const clampPlacement = (p: OverlayPlacement): OverlayPlacement => ({
+  dx: Math.max(-1, Math.min(1, p.dx)),
+  dy: Math.max(-1, Math.min(1, p.dy)),
+  scale: Math.max(0.4, Math.min(1.1, p.scale)),
+});
+
+/** Layout with user placement applied; card+avatar move/scale together, clamped in-frame. */
+export function placedLayout(
+  imageWidth: number, imageHeight: number, placement: OverlayPlacement = DEFAULT_PLACEMENT,
+  fingertipFraction: { x: number; y: number } = { x: 0.92, y: 0.18 },
+): CompositeLayout {
+  const base = compositeLayout(imageWidth, imageHeight, fingertipFraction);
+  const p = clampPlacement(placement);
+  if (p.dx === 0 && p.dy === 0 && p.scale === 1) return base;
+  const scaleRect = (r: CompositeLayout['card']) => ({
+    x: base.card.x + (r.x - base.card.x) * p.scale + p.dx * imageWidth,
+    y: base.card.y + (r.y - base.card.y) * p.scale + p.dy * imageHeight,
+    width: r.width * p.scale, height: r.height * p.scale,
+  });
+  const card = scaleRect(base.card);
+  card.x = Math.max(0, Math.min(card.x, imageWidth - card.width));
+  card.y = Math.max(0, Math.min(card.y, imageHeight - card.height));
+  const shiftX = card.x - (base.card.x + p.dx * imageWidth);
+  const shiftY = card.y - (base.card.y + p.dy * imageHeight);
+  const avatar = scaleRect(base.avatar);
+  avatar.x += shiftX; avatar.y += shiftY;
+  return { card, avatar, fingertip: { x: card.x + card.width * 0.03, y: card.y + card.height * 0.22 } };
+}
+
+/**
+ * Bake photo + stats card (+ optional pointer avatar image) to a JPEG blob.
+ * Preview and bake share placedLayout so what you drag is what sends.
+ * Throws on failure — callers must surface it loudly with retry.
+ */
+export async function bakeComposite(
+  photoDataUrl: string, card: FinishCard, placement: OverlayPlacement = DEFAULT_PLACEMENT,
+  avatarDataUrl?: string,
+): Promise<Blob> {
+  const img = await loadImage(photoDataUrl);
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable');
+  ctx.drawImage(img, 0, 0);
+  const layout = placedLayout(canvas.width, canvas.height, placement);
+  if (avatarDataUrl) {
+    const av = await loadImage(avatarDataUrl);
+    ctx.drawImage(av, layout.avatar.x, layout.avatar.y, layout.avatar.width, layout.avatar.height);
+  }
+  const { card: r } = layout;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  roundRect(ctx, r.x, r.y, r.width, r.height, r.height * 0.08); ctx.fill();
+  ctx.fillStyle = '#fff';
+  const pad = r.width * 0.05;
+  let y = r.y + r.height * 0.24;
+  ctx.font = `bold ${Math.round(r.height * 0.16)}px system-ui, sans-serif`;
+  ctx.fillText(card.title, r.x + pad, y);
+  ctx.font = `${Math.round(r.height * 0.11)}px system-ui, sans-serif`;
+  ctx.fillText(card.dateLabel, r.x + pad, y += r.height * 0.17);
+  const statLine = card.stats.map((s) => `${s.value} ${s.label.toLowerCase()}`).join(' · ');
+  if (statLine) ctx.fillText(statLine, r.x + pad, y += r.height * 0.17);
+  if (card.prLine) ctx.fillText(card.prLine, r.x + pad, y += r.height * 0.17);
+  if (card.footer) ctx.fillText(card.footer, r.x + pad, y += r.height * 0.17);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Composite bake failed'))), 'image/jpeg', 0.9));
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Photo could not be loaded'));
+    img.src = src;
+  });
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}

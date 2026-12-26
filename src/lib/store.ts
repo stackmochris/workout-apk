@@ -3,6 +3,7 @@ import { AppData, freshData, migrate } from '../engine/migrate';
 import { bodyCsv, sessionsCsv } from '../engine/csv';
 import { autoSnapshot } from './backup';
 import { LoggedMovement, Session } from '../types';
+import { Mode, previousEntryForMode } from '../engine/previous';
 
 const KEY = 'workout-apk:v1';
 
@@ -52,13 +53,7 @@ export function exportCsv(data: AppData) {
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
-/** Most recent logged sets for a movement, for "previous" hints. Swap sessions are excluded. */
-export function previousFor(sessions: Session[], movementId: string): LoggedMovement | undefined {
-  for (let i = sessions.length - 1; i >= 0; i--) {
-    const s = sessions[i];
-    if (s.status !== 'completed' || s.swap) continue;
-    const m = s.movements.find((x) => x.movementId === movementId);
-    if (m && m.sets.some((x) => x.done)) return m;
-  }
-  return undefined;
+/** Most recent logged sets for a movement (alias history, same mode). Swap sessions excluded. */
+export function previousFor(sessions: Session[], movementId: string, mode: Mode = 'normal'): LoggedMovement | undefined {
+  return previousEntryForMode(sessions, movementId, mode);
 }

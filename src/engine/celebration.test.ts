@@ -42,18 +42,18 @@ describe('celebration slots', () => {
 
 describe('isPr', () => {
   it('heavier best set is a PR', () => {
-    expect(isPr({ bestThisSession: { weightKg: 90, reps: 5 }, bestLastSession: { weightKg: 87.5, reps: 5 } })).toBe(true);
+    expect(isPr({ bestThisSession: { weightKg: 90, reps: 5 }, bestEver: { weightKg: 87.5, reps: 5 } })).toBe(true);
   });
   it('same weight, more reps is a PR', () => {
-    expect(isPr({ bestThisSession: { weightKg: 90, reps: 6 }, bestLastSession: { weightKg: 90, reps: 5 } })).toBe(true);
+    expect(isPr({ bestThisSession: { weightKg: 90, reps: 6 }, bestEver: { weightKg: 90, reps: 5 } })).toBe(true);
   });
   it('matching or lighter is not a PR', () => {
-    expect(isPr({ bestThisSession: { weightKg: 90, reps: 5 }, bestLastSession: { weightKg: 90, reps: 5 } })).toBe(false);
-    expect(isPr({ bestThisSession: { weightKg: 85, reps: 8 }, bestLastSession: { weightKg: 90, reps: 5 } })).toBe(false);
+    expect(isPr({ bestThisSession: { weightKg: 90, reps: 5 }, bestEver: { weightKg: 90, reps: 5 } })).toBe(false);
+    expect(isPr({ bestThisSession: { weightKg: 85, reps: 8 }, bestEver: { weightKg: 90, reps: 5 } })).toBe(false);
   });
   it('no history or no sets means no PR claim', () => {
-    expect(isPr({ bestThisSession: { weightKg: 90, reps: 5 }, bestLastSession: null })).toBe(false);
-    expect(isPr({ bestThisSession: null, bestLastSession: { weightKg: 90, reps: 5 } })).toBe(false);
+    expect(isPr({ bestThisSession: { weightKg: 90, reps: 5 }, bestEver: null })).toBe(false);
+    expect(isPr({ bestThisSession: null, bestEver: { weightKg: 90, reps: 5 } })).toBe(false);
   });
 });
 

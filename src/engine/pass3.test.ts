@@ -46,27 +46,27 @@ describe('plate calculator', () => {
 
 describe('double progression', () => {
   it('adds reps until every working set hits the top', () => {
-    expect(suggestNext(bench, [set(80, 8), set(80, 6), set(80, 6)])).toEqual({ weight: 80, reps: 7, reason: 'add-reps' });
+    expect(suggestNext(bench, [set(80, 8), set(80, 6), set(80, 6)])).toMatchObject({ weight: 80, reps: 8, reason: 'add-reps', sets: [{weight:80,reps:8},{weight:80,reps:7},{weight:80,reps:7}] });
   });
   it('adds weight and resets reps once the top is hit', () => {
-    expect(suggestNext(bench, [set(80, 8), set(80, 8), set(80, 8)])).toEqual({ weight: 82.5, reps: 5, reason: 'add-weight' });
+    expect(suggestNext(bench, [set(80, 8), set(80, 8), set(80, 8)])).toMatchObject({ weight: 82.5, reps: 5, reason: 'add-weight' });
   });
   it('ignores warm-up and drop sets', () => {
     expect(suggestNext(bench, [set(40, 3, 'warmup'), set(80, 8), set(80, 8), set(60, 4, 'drop')]).reason).toBe('add-weight');
   });
   it('elbow lifts go reps first past the top of the range', () => {
-    expect(suggestNext(curl, [set(14, 12), set(14, 12)])).toEqual({ weight: 14, reps: 13, reason: 'add-reps' });
-    expect(suggestNext(curl, [set(14, 14), set(14, 14)])).toEqual({ weight: 16, reps: 10, reason: 'add-weight' });
+    expect(suggestNext(curl, [set(14, 12), set(14, 12)])).toMatchObject({ weight: 14, reps: 13, reason: 'add-reps' });
+    expect(suggestNext(curl, [set(14, 14), set(14, 14)])).toMatchObject({ weight: 14.5, reps: 10, reason: 'add-weight' });
   });
   it('rounds barbell jumps to loadable plates', () => {
     expect(suggestNext(bench, [set(81, 8)]).weight).toBe(82.5);
   });
   it('max-rep movements just add a rep', () => {
     expect(suggestNext({ repMin: null, repMax: null, equipment: 'bodyweight', flags: [] }, [{ weight: null, reps: 9, done: true }]))
-      .toEqual({ weight: null, reps: 10, reason: 'add-reps' });
+      .toMatchObject({ weight: null, reps: 10, reason: 'add-reps' });
   });
   it('no history gives the bottom of the range', () => {
-    expect(suggestNext(bench, undefined)).toEqual({ weight: null, reps: 5, reason: 'none' });
+    expect(suggestNext(bench, undefined)).toMatchObject({ weight: null, reps: 5, reason: 'none' });
   });
 });
 

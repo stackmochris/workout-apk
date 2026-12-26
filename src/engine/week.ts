@@ -48,20 +48,21 @@ export interface PenaltySettings {
 export const DEFAULT_PENALTY: PenaltySettings = { barbellKg: 2.5, dumbbellCableKg: 1, elbowReps: 2, stack: false };
 
 export interface PenaltyState {
-  /** How many consecutive weeks before this one fell short of the target. */
   missedWeeks: number;
-  /** Multiplier applied to the amounts: 0 = no penalty. */
+  /** Legacy field: now signals eased return (1) rather than added load. */
   multiplier: number;
   lastWeekCount: number;
+  easedReturn: boolean;
 }
 
 /**
- * Weeks only count as missed once tracking started, i.e. on or after the week of the first
- * logged session, so a fresh install is not penalised.
+ * Eased return after a short week: repeat or slightly reduce, never add load.
+ * (Replaces the old load penalty, which was anti-best-practice in a deficit.)
+ * Weeks only count once tracking started, so a fresh install is unaffected.
  */
 export function penaltyState(sessions: Session[], now: Date = new Date(), target = 4, stack = false): PenaltyState {
   const lastWeekCount = previousWeekCount(sessions, now);
-  if (!sessions.length) return { missedWeeks: 0, multiplier: 0, lastWeekCount };
+  if (!sessions.length) return { missedWeeks: 0, multiplier: 0, lastWeekCount, easedReturn: false };
   const first = weekStart(new Date(Math.min(...sessions.map((s) => new Date(s.date).getTime())))).getTime();
   let missedWeeks = 0;
   for (let w = 1; ; w++) {
@@ -71,7 +72,7 @@ export function penaltyState(sessions: Session[], now: Date = new Date(), target
     missedWeeks++;
     if (!stack) break;
   }
-  return { missedWeeks, multiplier: stack ? missedWeeks : Math.min(missedWeeks, 1), lastWeekCount };
+  return { missedWeeks, multiplier: Math.min(missedWeeks, 1), lastWeekCount, easedReturn: missedWeeks > 0 };
 }
 
 export interface Hint {
@@ -82,24 +83,21 @@ export interface Hint {
   addedReps: number;
 }
 
-/** Working-load hint for one set, with any missed-week penalty applied. */
+/** Eased-return hint: repeats the base hint unchanged. Never adds load or reps. */
+export function easedHint(
+  _movement: Pick<Movement, 'equipment' | 'flags'> | undefined,
+  prev: { weight: number | null; reps: number | null } | undefined,
+): Hint {
+  return { weight: prev?.weight ?? null, reps: prev?.reps ?? null, addedKg: 0, addedReps: 0 };
+}
+
+/** @deprecated Load penalty removed; kept as eased-return passthrough. */
 export function penalisedHint(
   movement: Pick<Movement, 'equipment' | 'flags'> | undefined,
   prev: { weight: number | null; reps: number | null } | undefined,
-  multiplier: number,
-  p: PenaltySettings = DEFAULT_PENALTY,
+  _multiplier?: number,
+  _p: PenaltySettings = DEFAULT_PENALTY,
 ): Hint {
-  const base: Hint = { weight: prev?.weight ?? null, reps: prev?.reps ?? null, addedKg: 0, addedReps: 0 };
-  if (!movement || !prev || multiplier <= 0) return base;
-  if (movement.flags.includes('elbow')) {
-    if (base.reps == null) return base;
-    const addedReps = p.elbowReps * multiplier;
-    return { ...base, reps: base.reps + addedReps, addedReps };
-  }
-  const step = movement.equipment === 'barbell' ? p.barbellKg
-    : movement.equipment === 'dumbbell' || movement.equipment === 'cable' ? p.dumbbellCableKg : 0;
-  if (!step || base.weight == null) return base;
-  const addedKg = Math.round(step * multiplier * 100) / 100;
-  return { ...base, weight: Math.round((base.weight + addedKg) * 100) / 100, addedKg };
+  return easedHint(movement, prev);
 }
 

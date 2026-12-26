@@ -5,7 +5,7 @@ import { CUT_MOVEMENTS } from './cut';
  * Seed movement library. Rep ranges are defaults; the displayed sub-heading is
  * computed from the user's goal + any per-movement override (see prescription.ts).
  */
-type Seed = [name: string, sets: number, repMin: number | null, repMax: number | null, equipment: Movement['equipment'], notes?: string, elbow?: boolean];
+type Seed = [name: string, sets: number, repMin: number | null, repMax: number | null, equipment: Movement['equipment'], notes?: string, elbow?: boolean, retired?: boolean];
 
 const E = true;
 
@@ -16,21 +16,20 @@ const seeds: Record<Movement['focus'], Seed[]> = {
     ['Low-incline DB press', 3, 8, 12, 'dumbbell'],
     ['Incline press, Smith machine (upper-chest bias)', 3, 6, 10, 'machine', 'Submax, done, leave it'],
     ['Cable press (upper-chest bias)', 3, 8, 12, 'cable'],
-    ['Deep cable crossover / cable fly', 3, 12, 15, 'cable', 'Full stretch, squeeze across midline'],
+    ['Deep cable crossover', 3, 12, 15, 'cable', 'Full stretch, squeeze across midline'],
     ['Deep DB fly', 3, 12, 15, 'dumbbell'],
     ['Dips', 3, 8, 10, 'bodyweight', 'Controlled into the bottom', E],
-    ['Machine / DB press', 2, 6, 10, 'machine'],
+    ['Machine press', 2, 6, 10, 'machine'],
+    ['Machine / DB press', 2, 6, 10, 'machine', undefined, undefined, true],
     ['Flat DB press', 3, 8, 12, 'dumbbell'],
-    ['Close-grip bench press', 3, 6, 10, 'barbell', 'Tricep bias'],
     ['Cable chest fly', 3, 12, 15, 'cable', 'Full stretch'],
     ['Together press', 3, 8, 12, 'dumbbell', 'Palms facing in'],
-    ['Landmine press', 3, 8, 12, 'barbell'],
   ],
   Shoulder: [
     ['DB lateral raise', 3, 15, 20, 'dumbbell', 'Constant tension'],
     ['Cable lateral raise (incl. burnout)', 3, 15, 20, 'cable'],
     ['Lateral raise → Kelso shrug', 3, 15, 15, 'dumbbell', '3 rounds'],
-    ['Rear delt fly (DB / cable)', 3, 15, 20, 'dumbbell', 'Posture + width'],
+    ['Rear delt fly (DB / cable)', 3, 15, 20, 'dumbbell', 'Posture + width', undefined, true],
     ['Face pull', 3, 15, 20, 'cable', 'Shoulder health'],
     ['Machine overhead press', 3, 6, 10, 'machine'],
     ['DB shrugs', 3, 10, 15, 'dumbbell'],
@@ -42,16 +41,27 @@ const seeds: Record<Movement['focus'], Seed[]> = {
     ['Band pull-apart', 3, 15, 25, 'bodyweight', 'Shoulder health'],
     ['Upright row', 3, 8, 12, 'barbell', 'Neutral or wide'],
     ['Arnold press', 3, 8, 12, 'dumbbell'],
+    ['Landmine press', 3, 8, 12, 'barbell'],
+    ['Smith machine overhead press', 3, 6, 10, 'machine', 'Bench near-upright'],
+    ['Rear delt fly (DB)', 3, 15, 20, 'dumbbell', 'Posture + width'],
+    ['Rear delt fly (cable)', 3, 15, 20, 'cable', 'Posture + width'],
   ],
   Back: [
-    ['Assisted pull-up (Smith / band) / scapular pull-ups', 3, 10, 12, 'bodyweight', 'AMRAP, band or negatives'],
+    ['Assisted pull-up', 3, 10, 12, 'bodyweight', 'Smith or band assistance; reduce assistance as you progress'],
+    ['Scapular pull-ups', 3, 10, 12, 'bodyweight', 'AMRAP, band or negatives'],
+    ['Assisted pull-up (Smith / band) / scapular pull-ups', 3, 10, 12, 'bodyweight', undefined, undefined, true],
     ['Neutral-grip pull-ups', 3, null, null, 'bodyweight', '3 × max'],
     ['Chin-ups (supinated, paused bottom)', 3, null, null, 'bodyweight', '3 × max, 1–2 RIR', E],
-    ['Lat pulldown (paused / controlled)', 3, 8, 12, 'cable', '1s hold at bottom'],
-    ['Straight-arm pulldown / straight-arm cable pullover', 3, 12, 15, 'cable', 'Slow, straight-arm tension'],
+    ['Lat pulldown (paused, controlled)', 3, 8, 12, 'cable', '1s hold at bottom'],
+    ['Straight-arm cable pulldown', 3, 10, 15, 'cable', 'Slow, straight-arm tension'],
+    ['Straight-arm pulldown / straight-arm cable pullover', 3, 12, 15, 'cable', undefined, undefined, true],
     ['Chest-supported row (incl. wide and neutral grip)', 3, 8, 12, 'machine', 'Full squeeze'],
-    ['Row (barbell / T-bar / machine)', 3, 8, 12, 'barbell'],
+    ['Barbell row', 3, 8, 12, 'barbell'],
+    ['T-bar row', 3, 8, 12, 'barbell'],
+    ['Machine row', 3, 8, 12, 'machine'],
+    ['Row (barbell / T-bar / machine)', 3, 8, 12, 'barbell', undefined, undefined, true],
     ['Single-arm lat row', 3, 8, 12, 'dumbbell'],
+    ['Single-arm lat pulldown', 3, 8, 12, 'cable', 'Per arm; bilateral numbers carry as a hint'],
     ['Close-grip lat pulldown', 3, 8, 12, 'cable', 'Elbows to hips'],
     ['Cable pullover', 3, 10, 15, 'cable'],
     ['Single-arm cable row', 3, 8, 12, 'cable'],
@@ -59,40 +69,53 @@ const seeds: Record<Movement['focus'], Seed[]> = {
     ['Deadlift', 3, 3, 6, 'barbell', 'Reset each rep'],
     ['Pendlay row', 3, 5, 8, 'barbell'],
   ],
-  Arm: [
-    ['DB curls / hammer curls', 3, 10, 15, 'dumbbell', undefined, E],
+  Arm: [], // legacy focus, split into Bis/Tris
+  Bis: [
+    ['DB curls', 3, 10, 15, 'dumbbell', undefined, E],
+    ['Hammer curls', 3, 10, 15, 'dumbbell', undefined, E],
+    ['DB curls / hammer curls', 3, 10, 15, 'dumbbell', undefined, E, true],
     ['EZ bar curls', 3, 10, 12, 'barbell', undefined, E],
     ['EZ bar curl 21s', 3, 21, 21, 'barbell', '7 lower-half reps, 7 upper-half reps, then 7 full-range reps.', E],
     ['Incline DB curl', 3, 10, 12, 'dumbbell', 'Arm hanging behind the body', E],
     ['Preacher curl', 3, 10, 12, 'machine', undefined, E],
     ['Bayesian cable curl', 3, 10, 12, 'cable', 'Arm behind body, stretch', E],
-    ['OH cable tricep extension', 3, 10, 12, 'cable', '1-sec pause in the stretch', E],
-    ['Tricep pushdown / rope pushdown', 2, 12, 20, 'cable', undefined, E],
-    ['OH tricep → pushdown (superset)', 3, 12, 15, 'cable', '3–4 rounds', E],
-    ['Pushdown / curl superset', 3, 12, 15, 'cable', undefined, E],
     ['Cable curl', 3, 10, 15, 'cable', undefined, E],
-    ['V-bar pushdown', 3, 10, 15, 'cable', undefined, E],
     ['Cross-body curl', 3, 10, 15, 'dumbbell', undefined, E],
     ['Concentration curl', 3, 8, 12, 'dumbbell', undefined, E],
+  ],
+  Tris: [
+    ['Close-grip bench press', 3, 6, 10, 'barbell', 'Tricep bias'],
+    ['OH cable tricep extension', 3, 10, 12, 'cable', '1-sec pause in the stretch', E],
+    ['Rope pushdown', 2, 12, 20, 'cable', undefined, E],
+    ['Tricep pushdown', 2, 12, 20, 'cable', undefined, E],
+    ['Tricep pushdown / rope pushdown', 2, 12, 20, 'cable', undefined, E, true],
+    ['OH tricep → pushdown (superset)', 3, 12, 15, 'cable', '3–4 rounds', E],
+    ['Pushdown / curl superset', 3, 12, 15, 'cable', undefined, E],
+    ['V-bar pushdown', 3, 10, 15, 'cable', undefined, E],
     ['Skull crusher', 3, 8, 12, 'barbell', undefined, E],
   ],
   Leg: [
     ['Cable adduction', 3, 12, 15, 'cable'],
-    ['Barbell RDL / DB RDL', 3, 6, 8, 'barbell', 'Keep honest at 90 kg, controlled'],
-    ['Leg press (or hack)', 3, 15, 20, 'machine', 'Pump only, no grinding'],
+    ['Barbell RDL', 3, 6, 8, 'barbell', 'Keep honest at 90 kg, controlled'],
+    ['DB RDL', 3, 6, 8, 'dumbbell'],
+    ['Barbell RDL / DB RDL', 3, 6, 8, 'barbell', undefined, undefined, true],
+    ['Leg press', 3, 15, 20, 'machine', 'Pump only, no grinding'],
+    ['Leg press (or hack)', 3, 15, 20, 'machine', undefined, undefined, true],
     ['Leg curl', 3, 12, 15, 'machine'],
     ['Leg extension', 3, 12, 15, 'machine'],
     ['Calf raise', 3, 12, 20, 'machine'],
     ['Bulgarian split squat', 3, 8, 12, 'dumbbell', 'Per leg'],
     ['Walking lunge', 3, 10, 12, 'dumbbell', 'Per leg'],
     ['Goblet squat', 3, 8, 12, 'dumbbell'],
-    ['Hack squat', 3, 8, 12, 'machine'],
+    ['Hack squat', 3, 8, 12, 'machine', 'No hack machine at Triple F', undefined, true],
     ['Hip thrust', 3, 8, 12, 'barbell'],
     ['Seated calf raise', 3, 12, 20, 'machine'],
     ['Standing calf raise', 3, 10, 15, 'machine'],
   ],
   Conditioning: [
-    ['Core (plank / hanging leg raise)', 2, null, null, 'bodyweight'],
+    ['Plank', 2, null, null, 'bodyweight'],
+    ['Hanging leg raise', 2, null, null, 'bodyweight'],
+    ['Core (plank / hanging leg raise)', 2, null, null, 'bodyweight', undefined, undefined, true],
     ['Burpees', 2, null, null, 'bodyweight'],
     ['Incline treadmill walk', 1, null, null, 'bodyweight'],
   ],
@@ -157,7 +180,7 @@ const uniqueId = (name: string, focus: string) => {
 };
 
 const seeded: Movement[] = Object.entries(seeds).flatMap(([focus, list]) =>
-  list.map(([name, sets, repMin, repMax, equipment, notes, elbow]) => ({
+  list.map(([name, sets, repMin, repMax, equipment, notes, elbow, retired]) => ({
     id: uniqueId(name, focus),
     name,
     focus: focus as Movement['focus'],
@@ -168,6 +191,7 @@ const seeded: Movement[] = Object.entries(seeds).flatMap(([focus, list]) =>
     flags: elbow ? ['elbow'] : [],
     notes,
     equipment,
+    retired,
   })),
 );
 
@@ -183,11 +207,13 @@ export const FLAG_INFO: Record<string, { label: string; reminder: string }> = {
 
 /** Default day templates. Freestyle starts empty. NoGym starts with a few activities. */
 export const DEFAULT_DAY: Record<string, string[]> = {
-  Chest: ['barbell-bench-press-top-set-back-off', 'incline-db-press', 'deep-cable-crossover-cable-fly', 'dips'],
-  Shoulder: ['db-lateral-raise', 'rear-delt-fly-db-cable', 'face-pull', 'machine-overhead-press'],
-  Back: ['assisted-pull-up-smith-band-scapular-pull-ups', 'lat-pulldown-paused-controlled', 'chest-supported-row-incl-wide-and-neutral-grip', 'straight-arm-pulldown-straight-arm-cable-pullover'],
-  Arm: ['incline-db-curl', 'oh-cable-tricep-extension', 'bayesian-cable-curl', 'tricep-pushdown-rope-pushdown'],
-  Leg: ['barbell-rdl-db-rdl', 'leg-press-or-hack', 'leg-curl', 'calf-raise'],
+  Chest: ['barbell-bench-press-top-set-back-off', 'incline-db-press', 'deep-cable-crossover', 'dips'],
+  Shoulder: ['db-lateral-raise', 'rear-delt-fly-db', 'face-pull', 'machine-overhead-press'],
+  Back: ['assisted-pull-up', 'lat-pulldown-paused-controlled', 'chest-supported-row-incl-wide-and-neutral-grip', 'straight-arm-cable-pulldown'],
+  Arm: ['incline-db-curl', 'oh-cable-tricep-extension', 'bayesian-cable-curl', 'rope-pushdown'],
+  Bis: ['incline-db-curl', 'bayesian-cable-curl', 'hammer-curls'],
+  Tris: ['rope-pushdown', 'v-bar-pushdown', 'close-grip-bench-press'],
+  Leg: ['barbell-rdl', 'leg-press', 'leg-curl', 'calf-raise'],
   HIIT: ['burpee-intervals', 'mountain-climbers', 'kettlebell-swings', 'sprint-intervals'],
   Crossfit: ['thruster', 'wall-ball', 'pull-up-kipping-or-strict', 'double-unders'],
   Freestyle: [],

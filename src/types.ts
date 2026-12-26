@@ -1,4 +1,4 @@
-export type Focus = 'Chest' | 'Shoulder' | 'Back' | 'Arm' | 'Leg' | 'HIIT' | 'Crossfit' | 'Freestyle' | 'NoGym';
+export type Focus = 'Chest' | 'Shoulder' | 'Back' | 'Arm' | 'Bis' | 'Tris' | 'Leg' | 'HIIT' | 'Crossfit' | 'Freestyle' | 'NoGym';
 export const FOCI: Focus[] = ['Chest', 'Shoulder', 'Back', 'Arm', 'Leg', 'HIIT', 'Crossfit', 'Freestyle', 'NoGym'];
 /** Default rotation stays the original 5 so optional foci are opt-in. */
 export const ROTATION_FOCI: Focus[] = ['Chest', 'Shoulder', 'Back', 'Arm', 'Leg'];
@@ -39,6 +39,8 @@ export interface Movement {
   flags: string[];
   notes?: string;
   equipment?: 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bodyweight';
+  /** Retired cards vanish from the picker but stay in the library for history/export. */
+  retired?: boolean;
 }
 
 /** Per-user override for a movement's set/rep guidance. */
@@ -156,6 +158,10 @@ export interface Settings {
   cardioGoal?: CardioGoal;
   /** Per-movement overrides keyed by movement id. */
   prescriptions?: Record<string, Prescription>;
+  /** Dismissed 'Last:' note keys (movementId + note text); never resurface. */
+  dismissedNotes?: string[];
+  /** Session outfit trigger: enabled + optional bridge endpoint. */
+  outfitTrigger?: { enabled: boolean; endpoint?: string };
 }
 
 export interface BodyEntry {
