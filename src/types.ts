@@ -150,7 +150,7 @@ export interface Settings {
     watch: string[];
   };
   theme: Theme;
-  /** Local display name. No account required. Preferred name on Others Last. */
+  /** Local display name. No account required. Used on copied share payloads. */
   displayName?: string;
   /** Drives the set/rep sub-heading shown on each movement. */
   goal: Goal;
@@ -160,8 +160,8 @@ export interface Settings {
   prescriptions?: Record<string, Prescription>;
   /** Dismissed 'Last:' note keys (movementId + note text); never resurface. */
   dismissedNotes?: string[];
-  /** Session outfit trigger: enabled + optional bridge endpoint. */
-  outfitTrigger?: { enabled: boolean; endpoint?: string };
+  /** Session outfit trigger: local event only. */
+  outfitTrigger?: { enabled: boolean };
 }
 
 export interface BodyEntry {

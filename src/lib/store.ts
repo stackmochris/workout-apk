@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react';
 import { AppData, freshData, migrate } from '../engine/migrate';
 import { bodyCsv, sessionsCsv } from '../engine/csv';
 import { autoSnapshot } from './backup';
+import { clearStaleCloudState, DATA_KEY } from './localOnly';
 import { LoggedMovement, Session } from '../types';
 import { Mode, previousEntryForMode } from '../engine/previous';
 
-const KEY = 'workout-apk:v1';
+const KEY = DATA_KEY;
 
 export type { AppData } from '../engine/migrate';
 export { DEFAULT_SETTINGS, freshData } from '../engine/migrate';
+export { DATA_KEY } from './localOnly';
 
 export function load(): AppData {
   try {
+    clearStaleCloudState();
     const raw = localStorage.getItem(KEY);
     return raw ? migrate(JSON.parse(raw)) : freshData();
   } catch {

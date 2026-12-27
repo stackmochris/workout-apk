@@ -1,11 +1,9 @@
 # Celebrations and finish photo — spec
 
-Status: **spec + stubs + pure-logic helpers**. The mechanic below is proven in
-one person's Muse Space copy of this tracker. This repo carries the mechanic,
-the image-slot stubs, and framework-free helpers (`src/engine/celebration.ts`,
-`src/lib/finishPhoto.ts`) so each person's Muse can wire the UI into their
-own copy with **their own avatar images**. No one's avatar pictures, sheet IDs,
-Firebase projects, or group-chat names belong in this repo.
+Status: **spec + stubs**. The public hosted build does not ship the finish-photo
+composite or group-send flow. Celebration helpers remain in
+`src/engine/celebration.ts` for a private copy that wants them. No one's avatar
+pictures, sheet IDs, backend projects, or group-chat names belong in this repo.
 
 ## 1. End-of-movement celebration (full screen, no toast cards)
 
@@ -93,7 +91,8 @@ Flow, in order:
    compositing. The caption that travels with the composite is the workout
    summary text.
 
-Card model and layout helpers: `src/lib/finishPhoto.ts`.
+The public web build shows a local stats receipt after save. Photo composite
+helpers are not part of that build.
 
 ## 4. Avatar stubs
 

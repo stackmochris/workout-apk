@@ -116,7 +116,7 @@ export default function History({ data, setData }: { data: AppData; setData?: Re
         <div className="row">
           <button className={`chip ${view === 'sessions' ? 'on' : ''}`} onClick={() => setView('sessions')}>Sessions</button>
           <button className={`chip ${view === 'movement' ? 'on' : ''}`} onClick={() => setView('movement')}>By movement</button>
-          <button className={`chip ${view === 'group' ? 'on' : ''}`} onClick={() => setView('group')}>Group feed</button>
+          <button className={`chip ${view === 'group' ? 'on' : ''}`} onClick={() => setView('group')}>Shared</button>
         </div>
       </header>
       {view === 'sessions' && (groups.length === 0 ? <div className="empty"><h3>No sessions yet</h3><p>Finished workouts land here, grouped by week and month.</p></div> : groups.map((g) =>
@@ -140,7 +140,7 @@ export default function History({ data, setData }: { data: AppData; setData?: Re
         <>
           <div className="card form">
             <h3>Import a shared workout</h3>
-            <p className="muted small">Paste a workout-share payload from the group chat, or choose the file.</p>
+            <p className="muted small">Paste a workout-share JSON payload, or choose the file. Nothing is uploaded.</p>
             <textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={5} placeholder='{"kind":"workout-share","version":1,…}' style={{ width: '100%' }} />
             <label className="ghost wide file">Import from file<input type="file" accept="application/json,.json,.txt" onChange={(e) => {
               const f = e.target.files?.[0]; if (!f) return;
@@ -150,7 +150,7 @@ export default function History({ data, setData }: { data: AppData; setData?: Re
               const payload = parseSharePayload(importText.trim());
               if (!payload) { setImportMsg('That is not a workout-share v1 payload.'); return; }
               setData?.((d) => ({ ...d, groupFeed: [{ id: uid(), payload, importedAt: new Date().toISOString() }, ...(d.groupFeed ?? [])] }));
-              setImportText(''); setImportMsg('Imported to Group feed.');
+              setImportText(''); setImportMsg('Imported. Copy it into Today when you want to run it.');
             }}>Import</button>
             {importMsg && <p className="muted small">{importMsg}</p>}
           </div>

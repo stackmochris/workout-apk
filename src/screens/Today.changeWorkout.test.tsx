@@ -3,27 +3,10 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextCutSession } from '../engine/cut';
-import { AuthProvider } from '../lib/auth';
 import { freshData, type AppData } from '../lib/store';
 import Today from './Today';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-vi.mock('../lib/firebase', () => ({
-  auth: null,
-  db: null,
-  firebaseApp: null,
-  firebaseConfig: {},
-}));
-
-vi.mock('../lib/cloudSync', () => ({
-  syncSession: vi.fn(),
-  syncBody: vi.fn(),
-}));
-
-vi.mock('../lib/exportWorkoutSheet', () => ({
-  exportWorkoutSheet: vi.fn(),
-}));
 
 function Harness() {
   const [data, setData] = useState<AppData>(freshData);
@@ -114,11 +97,7 @@ describe('change workout', () => {
     document.body.appendChild(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(
-        <AuthProvider>
-          <Harness />
-        </AuthProvider>,
-      );
+      root?.render(<Harness />);
     });
   }
 

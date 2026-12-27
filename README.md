@@ -4,25 +4,22 @@ A personal, offline-first workout tracker. Open it and today's session is there:
 
 It runs a 5-day split (Chest, Shoulder, Back, Arm, Leg). Each focus has its own rotation counter cycling **Normal → Normal → GVT**, then resetting. The counter advances only when a session is completed; a skipped day rolls the plan forward to the next focus with no gaps.
 
+The hosted build at [https://stackmochris.github.io/workout-apk/](https://stackmochris.github.io/workout-apk/) is **local-only**. Workouts stay on the device in `localStorage`. There is no sign-in, no cloud sync, no Google Sheets export, and no photo or group-send flow. Copy or import JSON if you want to move data yourself.
+
 The full product brief is in [docs/brief.md](docs/brief.md).
 
 ## Find the source for a task
 
 - **Rotation, progression or reporting.** Open the relevant [engine code and tests](src/engine). Read the [brief](docs/brief.md) or [progression checklist](docs/progression-checklist.md) for intent and acceptance, and check the tests before repeating a roadmap status as shipped.
-- **Workout completion and Google Sheets export.** Start with the [Today completion test](src/screens/Today.finishExport.test.tsx), [finish-export logic](src/lib/finishExport.ts), and [Sheets adapter](src/lib/exportWorkoutSheet.ts).
-- **Persistence or sync.** Start with [local store](src/lib/store.ts), then [sync tests](src/lib/sync.test.ts) for the relevant path. Keep user data out of context excerpts.
+- **Persistence.** Start with [local store](src/lib/store.ts). The live key is `workout-apk:v1`. Keep user data out of context excerpts.
 - **Release.** Use the checked-in [Pages workflow](.github/workflows/deploy-pages.yml). Release status requires a deployment record.
-- **Celebrations, GVT timer badge, finish photo.** Read [docs/celebrations-and-finish-photo.md](docs/celebrations-and-finish-photo.md); image slots are stubs in [src/assets/avatar-stubs](src/assets/avatar-stubs/README.md) for each person's Muse to fill with their own avatar. New copies start from [docs/starter-pack.md](docs/starter-pack.md).
-
-## Sheet export without the sign-in popup
-
-Optional: deploy the Apps Script in [`apps-script/`](apps-script/README.md) in your Drive and paste its URL and secret into Settings. Exports then write the Workout Export sheet through your script, with no Google sign-in popup. Without it, export uses the Google sign-in path.
+- **Celebrations.** Read [docs/celebrations-and-finish-photo.md](docs/celebrations-and-finish-photo.md). The public web build does not include the finish-photo composite or group send.
 
 ## Stack
 
 - React 18 + TypeScript, built with Vite
 - Installable PWA (`vite-plugin-pwa`), works offline
-- Local storage on the device, with JSON export
+- Local storage on the device, with JSON and CSV export
 - Vitest for unit tests
 - Android packaging later with Capacitor (M5)
 
@@ -51,7 +48,7 @@ src/
   screens/                Today, History, Summary, Settings
 docs/brief.md             product brief
 docs/starter-pack.md      starter pack for a new copy (spec)
-docs/celebrations-and-finish-photo.md  celebration + finish-photo spec
+docs/celebrations-and-finish-photo.md  celebration spec
 src/assets/avatar-stubs/  per-person avatar image stub slots
 ```
 
@@ -62,7 +59,7 @@ src/assets/avatar-stubs/  per-person avatar image stub slots
 | **M1** | Today screen, set logging with previous values, add/swap movements, rest timer, rotation engine, history, bottom nav, JSON export | Done (demo) |
 | **M2** | GVT timer with per-minute rep log, "Can't get to the gym?" 100-rep swap, missed-week load penalty, PR detection with confetti, next-session weight suggestions (reps before load on elbow-flagged movements) | GVT timer done; rest to do |
 | **M3** | Daily check-in (bodyweight, protein, calories), water counter, weekly summary (unlocks at 4 workouts), settings editor for library / rep ranges / flags / targets, export and restore | Summary lock and export in place; rest to do |
-| **M4** | Sync backend so Mara can read and write training data: a small owned API, every record tagged with its author and edit time, offline-first with sync when online | Records already carry `author` and `updatedAt` |
+| **M4** | Optional later sync for a private copy. The public hosted build stays local-only | Not in the public build |
 | **M5** | Capacitor Android APK, Health Connect (weight, steps, heart rate), scale and watch integrations where feasible | Not started |
 
 ## Notes
@@ -81,19 +78,13 @@ Per-set double progression with RIR gate, percentage load steps, stall/elbow
 gates, GVT separation and eased return after a short week (no load penalty);
 true PRs only (historical best, same mode, alias history, first outing never
 counts); split movement cards with Bis/Tris and retired duplicates kept for
-history; dismissible "Last:" notes; finish photo with drag/scale overlay baked
-only on share/save, queue-only group sharing and recovery sheet;
-workout-share v1 payloads with Group feed import and copy-into-Today; session
-outfit-trigger hook point (see [docs/outfit-trigger.md](docs/outfit-trigger.md)).
-Gym Rival is not in this repo and stays disabled.
+history; dismissible "Last:" notes; local finish receipt with PR list;
+workout-share v1 payloads with copy/import JSON and copy-into-Today.
+The public hosted build is local-only: no account, no cloud sync, no sheet
+export, and no finish-photo or group-send flow.
 
-## Pull this into your own Muse
+## Pull this into your own copy
 
-Point your Muse at this public repo and say:
-
-> Clone/fork github.com/stackmochris/workout-apk and build me my own copy as a
-> Space/app from it, with my own data starting empty. Keep the progression,
-> PR, movement-library and finish-photo logic as-is; set up my own sheet
-> export if I want it.
-
-Your data stays yours — share workout payloads in the group chat, not databases.
+Clone or fork this public repo and start from empty local data. Keep the
+progression, PR, and movement-library logic. Data stays on the device unless
+you export JSON or copy a workout-share payload yourself.
