@@ -16,7 +16,7 @@ export interface AppData {
   draft: { focus: string; type: string; letter?: string; movements: LoggedMovement[]; gvtRepsPerMinute?: number[]; startedAt?: string; lastInputAt?: string; rest?: { endAt: number; seconds: number } } | null;
   settings: Settings;
   body: BodyEntry[];
-  /** Imported workout-share payloads (Group feed). */
+  /** Imported workout-share payloads. */
   groupFeed?: GroupFeedItem[];
 }
 
@@ -98,7 +98,7 @@ export function migrate(raw: unknown): AppData {
       cardioGoal: d.settings?.cardioGoal ?? 'maintenance',
       prescriptions: d.settings?.prescriptions ?? {},
       dismissedNotes: d.settings?.dismissedNotes ?? [],
-      outfitTrigger: { enabled: true, ...d.settings?.outfitTrigger },
+      outfitTrigger: { enabled: d.settings?.outfitTrigger?.enabled ?? true },
       programme,
       cutDays: normalizeCutDays(d.settings?.cutDays),
       cutAnchor: d.settings?.cutAnchor || (programme === 'cut' ? CUT_ANCHOR : ''),

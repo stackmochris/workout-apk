@@ -15,11 +15,9 @@ copy of the tracker, customised by their own Muse.
 - Finish Workout prompts for a photo (one-tap skip). The photo + session
   summary is the one social post, sent to the group's chat with the
   sender's confirmation. Data stays in-app; the photo goes to the chat.
-- **Strip the original owner's defaults before first run**: their sheet ID,
-  Firebase project/config, group name and avatar images must not ship in a
-  new copy. A faithful copy that inherits them fails confusingly at first
-  export. Each copy gets its own sheet/backend (or none), its own locked
-  group destination, and its own avatar images in the stub slots.
+- **The public hosted build is local-only.** It ships with no sheet ID, no
+  backend project, no group destination, and no photo/group-send flow. A
+  private copy can add those later with that person's own accounts.
 
 ## Build prompt for a new member's Muse
 

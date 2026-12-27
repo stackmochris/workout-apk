@@ -1,13 +1,8 @@
 /**
  * Session outfit-trigger hook point.
  *
- * The standalone web app cannot switch a Muse avatar by itself. On session
- * start/finish/discard it records the event (localStorage `outfit-trigger:latest`,
- * mirroring ~/workspace/outfit-trigger/latest.json in Chris's Muse setup) and
- * dispatches a `workout-outfit-trigger` CustomEvent. If an endpoint is
- * configured in Settings, it also POSTs the event JSON there — that endpoint
- * (e.g. a Muse hook bridge) is what actually wakes the agent to switch outfits.
- * See docs/outfit-trigger.md.
+ * Records a local event on session start/finish/discard. The public web app
+ * never posts this event to a remote endpoint.
  */
 export interface OutfitTriggerEvent {
   eventId: string;
@@ -24,7 +19,7 @@ export function targetOutfitFor(kind: OutfitTriggerEvent['kind'], now = new Date
 
 export function fireOutfitTrigger(
   kind: OutfitTriggerEvent['kind'], focus: string,
-  opts: { enabled?: boolean; endpoint?: string; sessionKey?: string } = {},
+  opts: { enabled?: boolean; sessionKey?: string } = {},
 ): OutfitTriggerEvent | null {
   if (opts.enabled === false) return null;
   const at = new Date().toISOString();
@@ -38,12 +33,6 @@ export function fireOutfitTrigger(
     if (prev && JSON.parse(prev).eventId === event.eventId) return null; // dedupe
     localStorage.setItem('outfit-trigger:latest', JSON.stringify(event));
     window.dispatchEvent(new CustomEvent('workout-outfit-trigger', { detail: event }));
-  } catch { /* storage unavailable: event still returned for endpoint post */ }
-  if (opts.endpoint) {
-    void fetch(opts.endpoint, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(event),
-    }).catch(() => { /* loud failure is surfaced by the bridge, not the workout */ });
-  }
+  } catch { /* storage unavailable */ }
   return event;
 }

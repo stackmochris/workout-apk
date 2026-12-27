@@ -1,23 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { setNotificationsEnabled } from './lib/alerts';
-import { AuthProvider, useAuth } from './lib/auth';
-import { catchUp } from './lib/cloudSync';
 import { useAppData } from './lib/store';
-import { syncDisplayName } from './lib/sync';
+import { PREFS_KEY } from './lib/localOnly';
 import Today from './screens/Today';
 import History from './screens/History';
 import SettingsScreen from './screens/Settings';
 import UpdateBanner from './components/UpdateBanner';
 import Progress from './screens/Progress';
 import Summary, { weekCount } from './screens/Summary';
-import Others from './screens/Others';
 import Onboarding from './components/Onboarding';
 import { withProgramme } from './engine/cut';
 import { UserPrefs } from './types';
 
 type Tab = 'today' | 'history' | 'progress' | 'more';
 
-type Route = Tab | 'summary' | 'others';
+type Route = Tab | 'summary';
 
 function readRoute(): Route {
   const hash = window.location.hash.slice(1);
@@ -26,14 +23,11 @@ function readRoute(): Route {
     case 'progress':
     case 'summary':
     case 'more':
-    case 'others':
       return hash;
     default:
       return 'today';
   }
 }
-
-const PREFS_KEY = 'workout-apk:prefs';
 
 function loadPrefs(): UserPrefs | null {
   try {
@@ -45,14 +39,6 @@ function loadPrefs(): UserPrefs | null {
 }
 
 export default function App() {
-  return (
-    <AuthProvider>
-      <Shell />
-    </AuthProvider>
-  );
-}
-
-function Shell() {
   useEffect(() => {
     let lock: WakeLockSentinel | undefined;
     let requesting = false;
@@ -84,17 +70,10 @@ function Shell() {
     };
   }, []);
   const [data, setData] = useAppData();
-  const { user } = useAuth();
   const [prefs, setPrefs] = useState<UserPrefs | null>(loadPrefs);
   useEffect(() => setNotificationsEnabled(data.settings.notifications), [data.settings.notifications]);
-  useEffect(() => {
-    if (!user) return;
-    catchUp(user.uid, data.sessions, data.body, syncDisplayName(data.settings.displayName, user.displayName, user.email));
-    // Once per sign-in. Later workouts and body logs sync themselves.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid]);
   const [route, setRoute] = useState(readRoute);
-  const tab = route === 'summary' ? 'progress' : route === 'others' ? 'more' : route;
+  const tab = route === 'summary' ? 'progress' : route;
   const todayScroll = useRef(0);
   const navigate = (next: Route) => {
     if (next !== route) window.location.hash = next;
@@ -152,13 +131,7 @@ function Shell() {
           </div>
           {route === 'summary' ? <Summary data={data} /> : <Progress data={data} setData={setData} />}
         </>}
-        {tab === 'more' && <>
-          <div className="view-switch">
-            <button className="chip" aria-pressed={route === 'more'} onClick={() => navigate('more')}>Settings</button>
-            <button className="chip" aria-pressed={route === 'others'} onClick={() => navigate('others')}>Others</button>
-          </div>
-          {route === 'others' ? <Others /> : <SettingsScreen data={data} setData={setData} />}
-        </>}
+        {tab === 'more' && <SettingsScreen data={data} setData={setData} />}
       </main>
       <nav className="tabs" aria-label="Main navigation">
         {(['today', 'history', 'progress', 'more'] as Tab[]).map((t) => (

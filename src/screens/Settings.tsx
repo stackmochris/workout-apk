@@ -1,9 +1,6 @@
 import { VERSION } from '../components/UpdateBanner';
 import { useState } from 'react';
-import { useAuth } from '../lib/auth';
-import SheetExport from '../components/SheetExport';
 import { AppData, exportCsv, exportJson, freshData } from '../lib/store';
-import { useSyncPending } from '../lib/useSyncPending';
 import { listSnapshots, parseBackup, readSnapshot } from '../lib/backup';
 import { notificationsSupported, requestNotifications } from '../lib/alerts';
 import { plateLabel, plateLoad } from '../engine/plates';
@@ -33,10 +30,6 @@ const GOALS: { id: Goal; label: string }[] = [
 
 export default function SettingsScreen({ data, setData }: Props) {
   const s = data.settings;
-  const { user, ready, busy, error, signInGoogle, signInEmail, signUpEmail, signOutUser } = useAuth();
-  const pending = useSyncPending(user?.uid);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const set = (patch: Partial<typeof s>) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
   const num = (v: string, f: number) => (Number.isFinite(Number(v)) && v !== '' ? Number(v) : f);
   const [plateText, setPlateText] = useState(s.plates.join(', '));
@@ -65,38 +58,8 @@ export default function SettingsScreen({ data, setData }: Props) {
     <section>
       <header className="hero"><small>Preferences</small><h1>Settings</h1></header>
       <div className="card form">
-        <h3>Account</h3>
-        {!ready && <p className="muted">Checking sign-in…</p>}
-        {ready && user && (
-          <>
-            <p><b>{user.displayName || s.displayName || 'Signed in'}</b></p>
-            {user.email && <p className="muted">{user.email}</p>}
-            <p className="muted small">Workouts on this device sync while you are signed in. You can keep logging if you sign out.</p>
-            {pending > 0 && <p className="muted small">{pending} change{pending === 1 ? '' : 's'} waiting to sync.</p>}
-            <button className="ghost wide" type="button" onClick={() => { void signOutUser(); }}>Sign out</button>
-          </>
-        )}
-        {ready && !user && (
-          <>
-            <p className="muted">Optional. Logging works without an account. Sign in to sync this device and see Others Last.</p>
-            <button className="primary wide" type="button" disabled={busy} onClick={() => { void signInGoogle(); }}>Continue with Google</button>
-            <div className="account-fields">
-              <label className="stack">Email
-                <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-              </label>
-              <label className="stack">Password
-                <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              </label>
-            </div>
-            <button className="primary wide" type="button" disabled={busy} onClick={() => { void signInEmail(email, password).then((ok) => { if (ok) setPassword(''); }); }}>Sign in with email</button>
-            <button className="ghost wide" type="button" disabled={busy} onClick={() => { void signUpEmail(email, password).then((ok) => { if (ok) setPassword(''); }); }}>Create account</button>
-          </>
-        )}
-        {error && <p className="muted small" role="alert">{error}</p>}
-      </div>
-      <div className="card form">
         <h3>Your name</h3>
-        <p className="muted">Saved on this phone. When you are signed in, this is the name on Others Last.</p>
+        <p className="muted">Saved on this device. Used on share payloads you copy yourself.</p>
         <label>Name
           <input value={s.displayName ?? ''} onChange={(e) => set({ displayName: e.target.value })} placeholder="e.g. Chris" />
         </label>
@@ -196,14 +159,6 @@ export default function SettingsScreen({ data, setData }: Props) {
         <label>Elbow-flagged extra reps before load rises<input inputMode="numeric" value={s.penalty.elbowReps} onChange={(e) => set({ penalty: { ...s.penalty, elbowReps: num(e.target.value, 2) } })} /></label>
       </div>
       <div className="card form">
-        <h3>Session outfit trigger</h3>
-        <p className="muted">On workout start/finish the app records an outfit-trigger event for your Muse bridge (see docs/outfit-trigger.md). The web app alone cannot switch an avatar.</p>
-        <label className="toggle">Enabled<input type="checkbox" checked={s.outfitTrigger?.enabled ?? true}
-          onChange={(e) => set({ outfitTrigger: { ...s.outfitTrigger, enabled: e.target.checked } })} /></label>
-        <label>Bridge endpoint (optional)<input value={s.outfitTrigger?.endpoint ?? ''} placeholder="https://…"
-          onChange={(e) => set({ outfitTrigger: { enabled: s.outfitTrigger?.enabled ?? true, endpoint: e.target.value || undefined } })} /></label>
-      </div>
-      <div className="card form">
         <h3>Plates and targets</h3>
         <label>Bar (kg)<input inputMode="decimal" value={s.barKg} onChange={(e) => set({ barKg: num(e.target.value, 20) })} /></label>
         <label>Plates (kg, comma separated)<input inputMode="decimal" value={plateText} onChange={(e) => {
@@ -221,7 +176,6 @@ export default function SettingsScreen({ data, setData }: Props) {
       <div className="card form">
         <h3>Data</h3>
         <p className="muted">{data.sessions.length} sessions \u00b7 {data.movements.length} movements \u00b7 stored on this device</p>
-        <SheetExport data={data} />
         <button className="ghost wide" type="button" onClick={() => exportCsv(data)}>Download CSV (sets and body stats)</button>
         <button className="ghost wide" type="button" onClick={() => exportJson(data)}>Export JSON (full backup)</button>
         <label className="ghost wide file">Restore from JSON file<input type="file" accept="application/json,.json" onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; }} /></label>

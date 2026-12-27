@@ -3,7 +3,6 @@ import { Session } from '../types';
 import { isTruePr } from './pr';
 import { suggestNext, loadStep } from './progression';
 import { buildSharePayload, parseSharePayload, payloadToDraftMovements, sharePayloadText } from './share';
-import { placedLayout, clampPlacement } from '../lib/finishPhoto';
 import { SEED_MOVEMENTS } from '../data/movements';
 
 const sess = (id: string, movementId: string, weight: number, reps: number, type: Session['type'] = 'Normal'): Session => ({
@@ -70,20 +69,13 @@ describe('progression overhaul', () => {
   });
 });
 
-describe('share payload + overlay + library', () => {
+describe('share payload + library', () => {
   it('payload round-trips and copies into Today blank', () => {
     const p = buildSharePayload(sess('a', 'row', 100, 10), 'Chris');
     const parsed = parseSharePayload(sharePayloadText(p));
     expect(parsed?.session.movements[0].sets[0]).toMatchObject({ weight: 100, reps: 10 });
     expect(payloadToDraftMovements(p)[0].sets[0].done).toBe(false);
     expect(parseSharePayload('{"nope":1}')).toBeNull();
-  });
-  it('overlay placement clamps scale 40–110% and drag shifts card', () => {
-    expect(clampPlacement({ dx: 5, dy: -5, scale: 2 })).toEqual({ dx: 1, dy: -1, scale: 1.1 });
-    const base = placedLayout(1000, 1000);
-    const moved = placedLayout(1000, 1000, { dx: -0.2, dy: -0.2, scale: 0.5 });
-    expect(moved.card.x).toBeLessThan(base.card.x);
-    expect(moved.card.width).toBeCloseTo(base.card.width * 0.5);
   });
   it('library: own cards exist, hack retired, Bis/Tris split, close-grip Tris, landmine Shoulder', () => {
     const byId = new Map(SEED_MOVEMENTS.map((m) => [m.id, m]));

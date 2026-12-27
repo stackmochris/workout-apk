@@ -11,11 +11,9 @@ event (`src/lib/outfitTrigger.ts`):
 - `started` → `gym-set`; `finished`/`discarded` → `home-base`, or `pink-pjs` after 20:30.
 - Events are deduped by `eventId`, stored at localStorage `outfit-trigger:latest`,
   and dispatched as a `workout-outfit-trigger` CustomEvent.
-- Settings → Session outfit trigger: enable/disable, optional bridge endpoint.
-  When an endpoint is set, the event JSON is POSTed there.
+- The public web build records the event locally only. It does not POST to a
+  bridge endpoint.
 
 **Limitation, honestly:** the standalone web app cannot switch a Muse avatar by
-itself. Something on the Muse side must receive the event — e.g. a bridge
-endpoint that writes `~/workspace/outfit-trigger/latest.json` for a Muse hook
-to pick up and wake the main agent, which owns the actual avatar switch.
-Without a bridge, the event is recorded locally only.
+itself. A private copy can add its own bridge if needed. Without a bridge, the
+event is recorded locally only.

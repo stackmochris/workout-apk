@@ -24,8 +24,7 @@ Before full group features and visual redesign.
 - "Repeat last" button
 - Stalled movement flag with alternate strategies
 - Visual redesign (darker, higher contrast)
-- Firebase "Others Last" live cards
-- Photo share to Messenger
+- Public hosted build stays local-only (no live group cards, no photo share)
 
 ## Non-gym progression rules (v1)
 - Run / Walk / Hike: track duration or distance; suggest +5–10% next time or maintain.
