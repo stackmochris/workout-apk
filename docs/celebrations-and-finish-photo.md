@@ -2,10 +2,12 @@
 
 Status: **spec + stubs + pure-logic helpers**. The mechanic below is proven in
 one person's Muse Space copy of this tracker. This repo carries the mechanic,
-the image-slot stubs, and framework-free helpers (`src/engine/celebration.ts`,
-`src/lib/finishPhoto.ts`) so each person's Muse can wire the UI into their
+the image-slot stubs, and framework-free helpers (`src/engine/celebration.ts`) so each person's Muse can wire the UI into their
 own copy with **their own avatar images**. No one's avatar pictures, sheet IDs,
-Firebase projects, or group-chat names belong in this repo.
+Firebase projects, or group-chat names belong in this repo. The hosted
+public build does not wire the finish photo at all (removed 2026-12-27,
+along with Firebase sync and sheet export); this spec is for a person's
+own copy, with their own destination.
 
 ## 1. End-of-movement celebration (full screen, no toast cards)
 

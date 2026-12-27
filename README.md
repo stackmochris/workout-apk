@@ -9,14 +9,22 @@ The full product brief is in [docs/brief.md](docs/brief.md).
 ## Find the source for a task
 
 - **Rotation, progression or reporting.** Open the relevant [engine code and tests](src/engine). Read the [brief](docs/brief.md) or [progression checklist](docs/progression-checklist.md) for intent and acceptance, and check the tests before repeating a roadmap status as shipped.
-- **Workout completion and Google Sheets export.** Start with the [Today completion test](src/screens/Today.finishExport.test.tsx), [finish-export logic](src/lib/finishExport.ts), and [Sheets adapter](src/lib/exportWorkoutSheet.ts).
-- **Persistence or sync.** Start with [local store](src/lib/store.ts), then [sync tests](src/lib/sync.test.ts) for the relevant path. Keep user data out of context excerpts.
+- **Workout completion.** Finish saves locally and shows a stats receipt. There is no sheet export in this build.
+- **Persistence.** Start with [local store](src/lib/store.ts). This hosted build is local-only: no account, no Firebase, no sync. Keep user data out of context excerpts.
 - **Release.** Use the checked-in [Pages workflow](.github/workflows/deploy-pages.yml). Release status requires a deployment record.
 - **Celebrations, GVT timer badge, finish photo.** Read [docs/celebrations-and-finish-photo.md](docs/celebrations-and-finish-photo.md); image slots are stubs in [src/assets/avatar-stubs](src/assets/avatar-stubs/README.md) for each person's Muse to fill with their own avatar. New copies start from [docs/starter-pack.md](docs/starter-pack.md).
 
-## Sheet export without the sign-in popup
+## Local-only hosted build
 
-Optional: deploy the Apps Script in [`apps-script/`](apps-script/README.md) in your Drive and paste its URL and secret into Settings. Exports then write the Workout Export sheet through your script, with no Google sign-in popup. Without it, export uses the Google sign-in path.
+The hosted build (GitHub Pages) is deliberately local-only: no Firebase,
+no account/sign-in, no cloud sync, no Google Sheet export, and no
+finish-photo/share flow. A fresh visitor's data stays in their own
+browser's local storage; the only ways out are the CSV/JSON downloads in
+Settings and workout-share payloads they paste themselves. Earlier builds
+synced to the original owner's Firebase project and defaulted export to
+their sheet — that wiring was removed on 2026-12-27 so nobody else's data
+can land in the owner's backend. The `apps-script/` folder is kept as a
+build-your-own reference for a personal copy, with no default sheet.
 
 ## Stack
 
@@ -81,9 +89,7 @@ Per-set double progression with RIR gate, percentage load steps, stall/elbow
 gates, GVT separation and eased return after a short week (no load penalty);
 true PRs only (historical best, same mode, alias history, first outing never
 counts); split movement cards with Bis/Tris and retired duplicates kept for
-history; dismissible "Last:" notes; finish photo with drag/scale overlay baked
-only on share/save, queue-only group sharing and recovery sheet;
-workout-share v1 payloads with Group feed import and copy-into-Today; session
+history; dismissible "Last:" notes; workout-share v1 payloads with Group feed import and copy-into-Today; session
 outfit-trigger hook point (see [docs/outfit-trigger.md](docs/outfit-trigger.md)).
 Gym Rival is not in this repo and stays disabled.
 
@@ -93,7 +99,8 @@ Point your Muse at this public repo and say:
 
 > Clone/fork github.com/stackmochris/workout-apk and build me my own copy as a
 > Space/app from it, with my own data starting empty. Keep the progression,
-> PR, movement-library and finish-photo logic as-is; set up my own sheet
-> export if I want it.
+> PR and movement-library logic as-is. The public build is local-only with
+> no backend, sheet export or photo flow; if I want those, set up my own
+> backend/sheet/group destination — never the original owner's.
 
 Your data stays yours — share workout payloads in the group chat, not databases.

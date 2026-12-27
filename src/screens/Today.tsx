@@ -2,10 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { completeSession, currentPlan, preview, skipSession } from '../engine/rotation';
 import { DEFAULT_DAY, FLAG_INFO, SWAP_DEFAULTS } from '../data/movements';
 import { easedHint, penaltyState } from '../engine/week';
-import { syncBody, syncSession } from '../lib/cloudSync';
-import { auth } from '../lib/firebase';
 import { AppData, previousFor, uid } from '../lib/store';
-import { syncDisplayName } from '../lib/sync';
 import { BodyEntry, LoggedMovement, Movement, Session, SetKind, UserPrefs } from '../types';
 import RestTimer from '../components/RestTimer';
 import SetRow from '../components/SetRow';
@@ -22,17 +19,12 @@ import NumInput from '../components/NumInput';
 import { editSet } from '../engine/sets';
 import { blockLabel, blocks, doneSets, logBlock } from '../engine/gvt';
 import { CutLetter, FOCI, Focus, Goal, ProgrammeId, SessionType } from '../types';
-import FinishExportPrompt from '../components/FinishExportPrompt';
-import PendingExportBanner from '../components/PendingExportBanner';
-import { exportBodyCheckin } from '../lib/bodyExport';
 import FinishSheet from '../components/FinishSheet';
-import { offerSheetExport } from '../lib/finishExport';
 import { computeSessionStats, SessionStats } from '../engine/sessionStats';
 import { displayTarget, displayedRange } from '../engine/prescription';
 import { isTruePr } from '../engine/pr';
 import { movementHistory } from '../engine/previous';
 import { fireOutfitTrigger } from '../lib/outfitTrigger';
-import { buildSharePayload, parseSharePayload, payloadToDraftMovements, sharePayloadText } from '../engine/share';
 import { addLibraryMovement, memberIndexes, mergeMovement, moveBlock, movementsToRecord, removeGroup, removeMovement, setMark, supersetLetter, unlinkAll, unlinkMovement } from '../engine/superset';
 import { Prescription } from '../types';
 
@@ -110,15 +102,7 @@ export default function Today({ data, setData, onHistory }: Props) {
   const planned = currentPlan(data.rotation);
   const [browse, setBrowse] = useState<{ focus: Focus; type: SessionType } | null>(null);
   const activeDraft = data.draft?.startedAt ? data.draft : null;
-  const [receipt, setReceipt] = useState<{ session: Session; stats: SessionStats } | null>(() => {
-    // Recovery sheet: an interrupted finish flow (e.g. camera webview reload) reopens.
-    try {
-      const raw = localStorage.getItem('finish-recovery');
-      if (!raw) return null;
-      const saved = JSON.parse(raw) as { session: Session };
-      return { session: saved.session, stats: null as unknown as SessionStats };
-    } catch { return null; }
-  });
+  const [receipt, setReceipt] = useState<{ session: Session; stats: SessionStats } | null>(null);
   const plan = freestyleToday
     ? { focus: 'Freestyle' as Focus, type: 'Normal' as SessionType, cycleStep: planned.cycleStep }
     : cutMode
@@ -138,8 +122,6 @@ export default function Today({ data, setData, onHistory }: Props) {
   const [ssPick, setSsPick] = useState<{ index: number } | null>(null);
   const [swapping, setSwapping] = useState(false);
   const [finish, setFinish] = useState<{ session: Session; stats: SessionStats } | null>(null);
-  const [sheetPrompt, setSheetPrompt] = useState<string | null>(null);
-  const exportSeen = useRef(new Set<string>());
   const [editing, setEditing] = useState<string | null>(null);
   const workoutSection = useRef<HTMLElement>(null);
   const nextInput = useRef<string | null>(null);
@@ -231,16 +213,6 @@ export default function Today({ data, setData, onHistory }: Props) {
       author: 'app', updatedAt: new Date().toISOString(),
     };
     setData((d) => ({ ...d, body: [...d.body, entry] }));
-    syncBody(entry);
-    // Background sheet export when a Sheets token is already cached; with
-    // no token the entry joins the pending list for the banner instead of
-    // popping a Google sign-in over the check-in.
-    void exportBodyCheckin({
-      user: auth?.currentUser ?? null,
-      sessions: data.sessions,
-      body: [...data.body, entry],
-      entry,
-    }).catch(() => {});
     setCheckin(null);
   };
   const skipCheckin = () => {
@@ -373,14 +345,9 @@ export default function Today({ data, setData, onHistory }: Props) {
     setCollapsed({});
     setSwapping(false);
     setFinish(null);
-    if (session.status === 'completed') {
-      syncSession(session, syncDisplayName(data.settings.displayName, auth?.currentUser?.displayName, auth?.currentUser?.email));
-    }
     fireOutfitTrigger('finished', session.focus, { ...data.settings.outfitTrigger, sessionKey: draft.startedAt ?? session.id });
     if (session.status === 'completed') {
-      try { localStorage.setItem('finish-recovery', JSON.stringify({ session })); } catch { /* ignore */ }
       setReceipt({ session, stats: computeSessionStats(session, data.sessions, draft.startedAt) });
-      if (offerSheetExport(exportSeen.current, session)) setSheetPrompt(session.id);
     }
   };
 
@@ -712,7 +679,6 @@ export default function Today({ data, setData, onHistory }: Props) {
           </label>
         </div>
       )}
-      <PendingExportBanner data={data} />
       {lossWarning && (
         <div className="banner warn" role="status">
           <strong>Weight is dropping fast</strong>
@@ -1032,16 +998,9 @@ export default function Today({ data, setData, onHistory }: Props) {
           </div>
         </div>
       )}
-      {receipt?.stats && !sheetPrompt && (
+      {receipt?.stats && (
         <FinishSheet stats={receipt.stats} focus={receipt.session.focus} type={receipt.session.type}
-          onClose={() => { try { localStorage.removeItem('finish-recovery'); } catch { /* ignore */ } setReceipt(null); }}
-          onExport={() => setSheetPrompt(receipt.session.id)}
-          onQueueShare={(_blob, text) => {
-            // Queue-only: copy payload+text for the group chat; sending needs chat confirmation.
-            const payload = sharePayloadText(buildSharePayload(receipt.session, data.settings.displayName || undefined));
-            void navigator.clipboard?.writeText(`${text}\n\n${payload}`).catch(() => {});
-            alert('Queued: stats + workout-share payload copied. Paste into the group chat to send.');
-          }} />
+          onClose={() => setReceipt(null)} />
       )}
 
       {ssPick && draft.movements[ssPick.index] && (
@@ -1086,15 +1045,6 @@ export default function Today({ data, setData, onHistory }: Props) {
         </div>
       )}
 
-      {sheetPrompt && (
-        <FinishExportPrompt
-          key={sheetPrompt}
-          sessions={data.sessions}
-          body={data.body}
-          sessionId={sheetPrompt}
-          onDismiss={() => setSheetPrompt(null)}
-        />
-      )}
 
     </section>
   );

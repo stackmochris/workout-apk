@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { setNotificationsEnabled } from './lib/alerts';
-import { AuthProvider, useAuth } from './lib/auth';
-import { catchUp } from './lib/cloudSync';
 import { useAppData } from './lib/store';
-import { syncDisplayName } from './lib/sync';
 import Today from './screens/Today';
 import History from './screens/History';
 import SettingsScreen from './screens/Settings';
@@ -45,11 +42,7 @@ function loadPrefs(): UserPrefs | null {
 }
 
 export default function App() {
-  return (
-    <AuthProvider>
-      <Shell />
-    </AuthProvider>
-  );
+  return <Shell />;
 }
 
 function Shell() {
@@ -84,15 +77,8 @@ function Shell() {
     };
   }, []);
   const [data, setData] = useAppData();
-  const { user } = useAuth();
   const [prefs, setPrefs] = useState<UserPrefs | null>(loadPrefs);
   useEffect(() => setNotificationsEnabled(data.settings.notifications), [data.settings.notifications]);
-  useEffect(() => {
-    if (!user) return;
-    catchUp(user.uid, data.sessions, data.body, syncDisplayName(data.settings.displayName, user.displayName, user.email));
-    // Once per sign-in. Later workouts and body logs sync themselves.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid]);
   const [route, setRoute] = useState(readRoute);
   const tab = route === 'summary' ? 'progress' : route === 'others' ? 'more' : route;
   const todayScroll = useRef(0);

@@ -1,10 +1,10 @@
 # Apps Script export (no Google sign-in popup)
 
-The app's normal export asks Google for a Sheets token through a Firebase
-sign-in popup, and that token only lasts about an hour. This optional bypass
-removes the popup: a small Apps Script web app in your own Drive runs as you
-and writes the Sessions and Body tabs of your Workout Export sheet when the
-app sends it the tables plus a secret only you know.
+NOT wired into the hosted public build: sheet export was removed from it
+(2026-12-27) so a fresh visitor's data can never land in someone else's
+sheet. This script is kept as a build-your-own reference for a personal
+copy: a small Apps Script web app in your own Drive that writes the
+Sessions and Body tabs of YOUR OWN sheet.
 
 ## Set it up (once, about two minutes)
 
@@ -12,21 +12,15 @@ app sends it the tables plus a secret only you know.
    project**.
 2. Delete the placeholder code, paste in all of [`Code.gs`](Code.gs), and save.
 3. At the top of the script, change `SECRET` from `'CHANGE_ME'` to a long
-   random string of your own. Check `SPREADSHEET_ID` points at the sheet you
-   want written (it defaults to Evie's Workout Export sheet).
+   random string of your own. Set `SPREADSHEET_ID` to the id of YOUR OWN sheet (there is no default).
 4. **Deploy → New deployment → Web app**, with:
    - **Execute as:** Me
    - **Who has access:** Anyone
 5. Authorise the script when Google asks. This is the one and only consent
    screen; it grants the script access to your spreadsheets.
 6. Copy the web app URL (it ends in `/exec`).
-7. In the workout app, open **Settings**, paste the URL and the same secret
-   into the Apps Script export fields, and save.
-
-From then on, manual export, the finish-workout prompt, the pending-export
-banner, and body check-in background export all go through the script with no
-sign-in popup and no signed-in user needed. Remove the URL/secret in Settings
-to fall back to the Google sign-in export.
+7. Wire it into your own copy's export code yourself; the hosted build has
+   no Apps Script fields in Settings.
 
 If you change `Code.gs` later, deploy a **new version** (Deploy → Manage
 deployments → edit → New version) or the `/exec` URL keeps serving the old code.

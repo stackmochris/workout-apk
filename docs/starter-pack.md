@@ -12,9 +12,10 @@ copy of the tracker, customised by their own Muse.
 - End of workout: opt-in data share, Muse to Muse, pulled in-app from a
   Group feed. See a mate's session, copy the workout into your Today scaled
   to your own previous numbers. No chat spam, no raw database access.
-- Finish Workout prompts for a photo (one-tap skip). The photo + session
-  summary is the one social post, sent to the group's chat with the
-  sender's confirmation. Data stays in-app; the photo goes to the chat.
+- The hosted public build is local-only: no Firebase/account/sync, no
+  sheet export, no finish photo. Those exist only in a person's own copy
+  if their Muse wires them up with that person's own backend, sheet and
+  group destination.
 - **Strip the original owner's defaults before first run**: their sheet ID,
   Firebase project/config, group name and avatar images must not ship in a
   new copy. A faithful copy that inherits them fails confusingly at first
@@ -30,16 +31,17 @@ timer, PR detection, body check-ins, JSON backup/restore and CSV export.
 Design tokens: ground #f4f4f5, white surfaces, accent green #2f9e5d, deep
 green hero #0f3d2e, amber #c47b2b, danger #d45b44, 48px touch targets.
 Include the workout-share v1 payload (below), a Group feed with copy-workout,
-opt-in sharing at end of workout, a Finish Workout photo prompt, and a
+opt-in sharing at end of workout, and a
 Dismiss on resurfaced "Last:" movement notes (hides the note, keeps the
 record). One notes field only, used for both workout notes and feedback
 notes for Muse; see Notes do double duty below.
-Also include the celebrations and Strava-style finish photo from
-docs/celebrations-and-finish-photo.md, generating my own avatar into each
-stub slot under src/assets/avatar-stubs/.
+Optionally include the celebrations and Strava-style finish photo from
+docs/celebrations-and-finish-photo.md (not in the public build),
+generating my own avatar into each stub slot under
+src/assets/avatar-stubs/, with my own group destination.
 Seed it empty or with my own exported data, never demo sessions."
 
-## Celebrations and finish photo
+## Celebrations and finish photo (own-copy only, not in public build)
 
 Full spec: [celebrations-and-finish-photo.md](celebrations-and-finish-photo.md).
 In short:

@@ -12,8 +12,8 @@
 // 1. Set this to a long random string of your own. Never commit the real one.
 var SECRET = 'CHANGE_ME';
 
-// 2. The spreadsheet to write. Defaults to Evie's Workout Export sheet.
-var SPREADSHEET_ID = '1krFg3QzANKcy9p2dfA-HtVmnkefrFEUbbiF1O5p_I-w';
+// 2. The spreadsheet to write. No default: set your own.
+var SPREADSHEET_ID = ''; // <-- paste YOUR OWN spreadsheet id here
 
 var SESSIONS_TAB = 'Sessions';
 var BODY_TAB = 'Body';
